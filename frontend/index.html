@@ -164,13 +164,7 @@
       position: relative;
     }
     .drop-zone:hover, .drop-zone.over { border-color: var(--blue); background: var(--blue-light); }
-    .drop-zone input[type="file"] {
-      position: absolute; width: 1px; height: 1px;
-      opacity: 0; overflow: hidden; z-index: -1;
-    }
-    .drop-zone label {
-      position: absolute; inset: 0; cursor: pointer;
-    }
+    .drop-zone input[type="file"] { display: none; }
     .drop-icon { font-size: 36px; color: var(--g300); margin-bottom: 10px; }
     .drop-label { font-size: 14px; font-weight: 500; color: var(--g700); }
     .drop-sub   { font-size: 12px; color: var(--g400); margin-top: 4px; }
@@ -448,11 +442,13 @@
       <div id="panel-upload">
         <div class="drop-zone" id="drop-zone"
              ondragover="onDragOver(event)" ondragleave="onDragLeave(event)" ondrop="onDrop(event)">
-          <input type="file" accept=".pdf,application/pdf" multiple id="file-input" onchange="onFileChange(event)">
-          <label for="file-input"></label>
+          <input type="file" accept=".pdf,application/pdf" multiple id="file-input" onchange="onFileChange(event)" style="display:none">
           <div class="drop-icon">&#128196;</div>
-          <div class="drop-label">Drag PDF transcripts here, or tap to browse</div>
-          <div class="drop-sub">You can upload multiple PDFs — one per academic year</div>
+          <div class="drop-label">Drag PDF transcripts here</div>
+          <div class="drop-sub">or</div>
+          <label for="file-input" class="btn btn-secondary btn-sm" style="margin-top:10px;display:inline-flex;align-items:center;cursor:pointer;">
+            Choose Files
+          </label>
         </div>
 
         <div class="file-list" id="file-list"></div>
