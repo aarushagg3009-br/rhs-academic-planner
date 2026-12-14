@@ -364,32 +364,6 @@
 </head>
 <body>
 
-<!-- ── Login overlay ── -->
-<div id="login-overlay" style="position:fixed;inset:0;background:var(--g50);z-index:100;display:flex;align-items:center;justify-content:center;">
-  <div class="card" style="max-width:400px;width:100%;margin:0 20px;">
-    <div class="card-head">
-      <div class="card-title">RHS Academic Planner — Access</div>
-    </div>
-    <div class="card-body">
-      <p style="font-size:14px;color:var(--g500);margin-bottom:14px;">
-        Enter the school access code to continue.
-      </p>
-      <div style="background:var(--blue-light);border:1px solid var(--blue-mid);border-radius:6px;padding:10px 12px;margin-bottom:18px;font-size:12px;color:#1e40af;line-height:1.5;">
-        &#128274;&nbsp;<strong>Your privacy is protected.</strong> No personal information, transcripts, grades, or subject data is stored. Everything you enter is used only within your session to generate course recommendations and is discarded when you leave.
-      </div>
-      <div class="fgroup">
-        <label for="key-input">Access Code</label>
-        <input type="password" id="key-input" placeholder="Access code"
-               onkeydown="if(event.key==='Enter')doLogin()" autocomplete="current-password">
-      </div>
-      <div id="login-err" style="margin-top:10px;"></div>
-      <button class="btn btn-primary" style="width:100%;justify-content:center;margin-top:14px;" onclick="doLogin()">
-        Continue
-      </button>
-    </div>
-  </div>
-</div>
-
 <nav class="nav">
   <span class="nav-logo">RHS Academic Planner</span>
   <span class="nav-sep">|</span>
@@ -586,7 +560,6 @@
   let activeYear = null;
   let rowCount   = 0;
   let pdfFiles   = []; // {file: File, status: 'pending'|'parsing'|'ok'|'err', msg: string}
-  let apiKey     = sessionStorage.getItem('rhs_api_key') || '';
 
   // Persistent anonymous ID — stored in localStorage so the same browser always
   // counts as the same user. Contains no personal information.
@@ -596,28 +569,11 @@
     localStorage.setItem('rhs_user_id', userId);
   }
 
-  if (apiKey) document.getElementById('login-overlay').style.display = 'none';
-
-  function doLogin() {
-    const key = document.getElementById('key-input').value.trim();
-    if (!key) return;
-    apiKey = key;
-    sessionStorage.setItem('rhs_api_key', key);
-    document.getElementById('login-overlay').style.display = 'none';
-    document.getElementById('login-err').innerHTML = '';
-    fetch(`${API}/track/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-API-Key': apiKey },
-      body: JSON.stringify({ user_id: userId }),
-    }).catch(() => {}); // fire-and-forget, never block the UI
-  }
-
-  function showLogin(errMsg) {
-    document.getElementById('key-input').value = '';
-    document.getElementById('login-err').innerHTML = errMsg
-      ? `<div class="alert alert-err">&#9888;&nbsp;${errMsg}</div>` : '';
-    document.getElementById('login-overlay').style.display = 'flex';
-  }
+  fetch(`${API}/track/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ user_id: userId }),
+  }).catch(() => {}); // fire-and-forget, never block the UI
 
   // ── Tab toggle ─────────────────────────────────────────────────────────────
   function switchTab(t) {
@@ -720,10 +676,8 @@
 
     const allCourses = [];
     let maxGradeYear = 9;
-    let authFailed = false;
 
     for (let i = 0; i < pdfFiles.length; i++) {
-      if (authFailed) break;
       pdfFiles[i].status = 'parsing';
       renderFileList();
 
@@ -733,14 +687,10 @@
       try {
         const res = await fetch(`${API}/parse-transcript`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'ngrok-skip-browser-warning': 'true', 'X-API-Key': apiKey },
+          headers: { 'Content-Type': 'application/json', 'ngrok-skip-browser-warning': 'true' },
           body: JSON.stringify({ files: [{ name: pdfFiles[i].file.name, data: base64 }] }),
         });
 
-        if (res.status === 401) {
-          authFailed = true;
-          break;
-        }
         if (!res.ok) {
           const body = await res.json().catch(() => ({}));
           throw new Error(body.detail || `Server error ${res.status}`);
@@ -765,12 +715,6 @@
 
     parseBtn.disabled = false;
     parseBtn.innerHTML = 'Parse Transcripts';
-
-    if (authFailed) {
-      apiKey = ''; sessionStorage.removeItem('rhs_api_key');
-      showLogin('Incorrect access code. Please try again.');
-      return;
-    }
 
     const failed = pdfFiles.filter(p => p.status === 'err');
     if (allCourses.length === 0 && failed.length > 0) {
@@ -902,14 +846,9 @@
     try {
       const res = await fetch(`${API}/recommend`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'ngrok-skip-browser-warning': 'true', 'X-API-Key': apiKey },
+        headers: { 'Content-Type': 'application/json', 'ngrok-skip-browser-warning': 'true' },
         body: JSON.stringify(payload),
       });
-      if (res.status === 401) {
-        apiKey = ''; sessionStorage.removeItem('rhs_api_key');
-        showLogin('Incorrect access code. Please try again.');
-        return;
-      }
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
         throw new Error(body.detail || `Server returned ${res.status}`);
@@ -961,7 +900,7 @@
     try {
       const res = await fetch(`${API}/feedback`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-API-Key': apiKey },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           user_id: userId,
           rating: selectedRating,
