@@ -98,7 +98,7 @@ _APP_API_KEY = os.environ.get("APP_API_KEY", "")
 @app.middleware("http")
 async def _auth(request: Request, call_next):
     # /stats handles its own auth (supports ?key= query param for browser access)
-    if _APP_API_KEY and request.url.path not in ("/", "/health", "/stats", "/admin"):
+    if _APP_API_KEY and request.url.path not in ("/", "/health", "/stats", "/admin", "/sw.js") and not request.url.path.startswith("/pwa/"):
         if request.headers.get("X-API-Key") != _APP_API_KEY:
             return Response(
                 '{"detail":"Invalid or missing API key"}',
@@ -117,6 +117,26 @@ async def ngrok_skip_browser_warning(request: Request, call_next):
 async def serve_frontend():
     html = (Path(__file__).parent / "frontend" / "index.html").read_text()
     return HTMLResponse(content=html)
+
+# --- PWA (installable app) files -------------------------------------------
+_PWA_DIR = Path(__file__).parent / "frontend" / "pwa"
+_PWA_TYPES = {".png": "image/png", ".webmanifest": "application/manifest+json"}
+
+@app.get("/sw.js", include_in_schema=False)
+async def serve_service_worker():
+    # Served from the site root so the service worker can control the whole app.
+    return Response(
+        (_PWA_DIR / "sw.js").read_text(),
+        media_type="application/javascript",
+        headers={"Cache-Control": "no-cache"},
+    )
+
+@app.get("/pwa/{filename}", include_in_schema=False)
+async def serve_pwa_file(filename: str):
+    path = _PWA_DIR / filename
+    if "/" in filename or path.suffix not in _PWA_TYPES or not path.is_file():
+        return Response(status_code=404)
+    return Response(path.read_bytes(), media_type=_PWA_TYPES[path.suffix])
 
 @app.get("/admin", response_class=HTMLResponse)
 async def serve_stats_dashboard():
