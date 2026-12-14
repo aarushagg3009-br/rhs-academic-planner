@@ -433,11 +433,6 @@
       <p style="font-size:12px;color:var(--g400);margin-bottom:14px;">&#128274; Your transcript data is used only to check prerequisites and is never stored.</p>
 
       <!-- Tab toggle -->
-      <div class="seg">
-        <button class="seg-btn active" id="tab-upload" onclick="switchTab('upload')">&#128196; Upload PDFs</button>
-        <button class="seg-btn"        id="tab-manual" onclick="switchTab('manual')">&#9998; Enter Manually</button>
-      </div>
-
       <!-- Upload panel -->
       <div id="panel-upload">
         <div class="drop-zone" id="drop-zone"
@@ -460,6 +455,9 @@
           <button class="btn btn-secondary btn-sm" onclick="clearFiles()">Clear</button>
         </div>
         <div id="parse-err"></div>
+        <p style="margin-top:14px;font-size:12px;color:var(--g400);text-align:center;">
+          No PDF? <a href="#" onclick="switchTab('manual');return false;" style="color:var(--blue);">Enter transcript manually</a>
+        </p>
       </div>
 
       <!-- Manual panel -->
@@ -487,6 +485,9 @@
           </table>
         </div>
         <button class="btn btn-secondary btn-sm" onclick="addRow()">+ Add Course</button>
+        <p style="margin-top:14px;font-size:12px;color:var(--g400);">
+          <a href="#" onclick="switchTab('upload');return false;" style="color:var(--blue);">&#8592; Upload a PDF instead</a>
+        </p>
       </div>
 
     </div>
@@ -583,8 +584,6 @@
   function switchTab(t) {
     document.getElementById('panel-upload').style.display = t === 'upload' ? '' : 'none';
     document.getElementById('panel-manual').style.display = t === 'manual' ? '' : 'none';
-    document.getElementById('tab-upload').classList.toggle('active', t === 'upload');
-    document.getElementById('tab-manual').classList.toggle('active', t === 'manual');
   }
 
   // ── Career tracks ──────────────────────────────────────────────────────────
