@@ -404,7 +404,57 @@
     .tab:hover { border-color: var(--blue); color: var(--blue); }
     .tab.active { background: var(--blue); border-color: var(--blue); color: #fff; }
 
-    /* ── Slots grid ── */
+    /* ── Dashboard: stat cards + selected-plan rows ── */
+    .dash-stats { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-bottom:16px; }
+    .stat-card {
+      border:1px solid var(--g200); border-radius:12px; padding:14px 16px; background:#fff;
+      display:flex; align-items:center; gap:12px;
+    }
+    .stat-ic {
+      width:38px; height:38px; border-radius:10px; background:var(--blue-light); color:var(--blue);
+      display:flex; align-items:center; justify-content:center; font-size:18px; flex-shrink:0;
+    }
+    .stat-val { font-size:22px; font-weight:800; color:var(--g900); line-height:1.1; letter-spacing:-.5px; }
+    .stat-lbl { font-size:12px; color:var(--g500); }
+    @media (max-width:640px){ .dash-stats { grid-template-columns:1fr; } }
+
+    .dash-alert {
+      display:flex; gap:10px; align-items:flex-start; padding:12px 14px; border-radius:10px; margin-bottom:16px;
+      font-size:13px; background:var(--amber-light); border:1px solid #fde68a; color:#78350f;
+    }
+    .dash-alert.ok { background:var(--green-light); border-color:#86efac; color:#166534; }
+
+    .plan-list { border:1px solid var(--g200); border-radius:12px; overflow:hidden; background:#fff; }
+    .plan-row { border-bottom:1px solid var(--g100); }
+    .plan-row:last-child { border-bottom:none; }
+    .plan-main {
+      display:grid; grid-template-columns: 110px 1fr auto auto; gap:12px; align-items:center;
+      padding:13px 16px;
+    }
+    .plan-subject { font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:.04em; color:var(--g400); }
+    .plan-course { font-weight:600; font-size:14px; color:var(--g900); display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+    .plan-course .pc-code { font-family:monospace; font-size:11px; color:var(--g400); font-weight:400; }
+    .plan-change {
+      background:none; border:none; color:var(--blue); font-size:13px; font-weight:600; cursor:pointer;
+      white-space:nowrap; text-decoration:underline; padding:4px;
+    }
+    .plan-alts { display:none; padding:4px 16px 14px; background:var(--g50); border-top:1px dashed var(--g200); }
+    .plan-row.expanded .plan-alts { display:block; }
+    .alt-row {
+      display:flex; align-items:center; gap:10px; padding:9px 10px; border:1px solid var(--g200);
+      border-radius:9px; background:#fff; margin-top:8px; cursor:pointer;
+    }
+    .alt-row:hover { border-color:var(--blue); }
+    .alt-row.selected { border-color:var(--blue); background:var(--blue-light); }
+    .alt-name { font-weight:500; font-size:13px; color:var(--g900); flex:1; }
+    .alt-reason { font-size:11px; color:var(--g500); margin-top:2px; }
+    .plan-none { padding:13px 16px; color:var(--amber); font-size:13px; }
+    @media (max-width:640px){
+      .plan-main { grid-template-columns: 1fr auto; row-gap:4px; }
+      .plan-subject { grid-column:1 / -1; }
+    }
+
+    /* ── Slots grid (legacy) ── */
     .slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px,1fr)); gap: 14px; }
 
     .slot-card { border: 1px solid var(--g200); border-radius: var(--r); overflow: hidden; }
@@ -1464,6 +1514,8 @@
     const gradCheck   = response.graduation_check ?? null;
     const mathSupport = response.math_support_recommended ?? false;
     const ta          = response.transcript_analysis ?? null;
+    window._ta = ta;               // stats for the dashboard header
+    window._gradCheck = gradCheck;  // unmet-requirement banner
 
     // Transcript summary: GPA, HS credits, and in-progress distinction
     const tsBox = document.getElementById('transcript-summary');
@@ -1555,49 +1607,74 @@
     renderYear(y, currentPlan[y], y === years[0], window._provisionalPlan);
   }
 
+  // Selected-plan-first dashboard: one chosen course per subject, with
+  // expandable alternatives. Stats + unmet-requirement banner on top.
   function renderYear(year, slots, isFirstYear, provisional = false) {
     const el = document.getElementById('plan-body');
     if (!slots || !Object.keys(slots).length) {
       el.innerHTML = '<p style="color:var(--g400);font-size:14px;">No recommendations returned for this year.</p>';
       return;
     }
+    const ta = window._ta || {};
+    const gradCheck = window._gradCheck || [];
+    const suggestedGrade = Object.values(slots).flat().find(c => c.suggested_grade)?.suggested_grade;
 
-    const allCourses = Object.values(slots).flat();
-    const maxScore   = Math.max(...allCourses.map(c => c.score||0), 1);
+    // ── Stat cards ──
+    const earned = ta.hs_credits_earned;
+    const pending = ta.hs_credits_in_progress;
+    const gpa = ta.rhs_gpa_provisional?.weighted ?? ta.rhs_gpa?.weighted;
+    const stats = (earned != null) ? `
+      <div class="dash-stats">
+        <div class="stat-card"><div class="stat-ic">&#127891;</div><div><div class="stat-val">${earned}</div><div class="stat-lbl">earned credits</div></div></div>
+        <div class="stat-card"><div class="stat-ic" style="background:var(--amber-light);color:#92400e;">&#9203;</div><div><div class="stat-val">${pending||0}</div><div class="stat-lbl">pending credits</div></div></div>
+        <div class="stat-card"><div class="stat-ic" style="background:var(--gold-light);color:var(--gold-dark);">&#128200;</div><div><div class="stat-val">${gpa ?? '—'}</div><div class="stat-lbl">${ta.has_in_progress_courses?'estimated':'weighted'} GPA</div></div></div>
+      </div>` : '';
 
-    const suggestedGrade = allCourses.find(c => c.suggested_grade)?.suggested_grade;
+    // ── Unmet-requirement banner ──
+    const unmet = gradCheck.filter(r => r.status !== 'met');
+    const banner = provisional
+      ? `<div class="dash-alert">&#9888;<div><strong>Provisional plan.</strong> Some current courses are still in progress or need review. Options that depend on them are marked <em>Conditional</em>; confirm after final grades.</div></div>`
+      : (unmet.length
+          ? `<div class="dash-alert">&#9888;<div><strong>${unmet.length} graduation requirement${unmet.length!==1?'s':''} not yet met.</strong> ${esc(unmet.slice(0,3).map(r=>r.requirement).join(', '))}${unmet.length>3?'…':''} — review your plan or see <a href="#" onclick="navTo('graduation');return false;" style="color:inherit;text-decoration:underline;">Progress</a>.</div></div>`
+          : `<div class="dash-alert ok">&#10003;<div>On track — every graduation category is met by this plan.</div></div>`);
 
+    // ── Selected course per subject ──
     const slotOrder = ['english','math','science','social_studies','world_language','elective_1','elective_2','pe_health'];
-    const ordered   = [...slotOrder.filter(s => s in slots), ...Object.keys(slots).filter(s => !slotOrder.includes(s))];
+    const ordered = [...slotOrder.filter(s => s in slots), ...Object.keys(slots).filter(s => !slotOrder.includes(s))];
 
-    const provisionalBanner = provisional
-      ? `<div class="year-note" style="background:#fffbeb;border-color:#fde68a;color:#78350f;">
-           &#9888; <strong>Provisional plan.</strong> Some transcript records were missing or unclear and were excluded.
-           Review the warnings above, correct any issues in the transcript table, and re-generate for a complete plan.
-         </div>`
+    const rows = ordered.map((slot, si) => {
+      const courses = (slots[slot]||[]).filter(c => c.eligible !== false);
+      const label = SLOT_LABEL[slot] || slot.replace(/_/g,' ');
+      if (!courses.length) {
+        return `<div class="plan-row"><div class="plan-main"><span class="plan-subject">${label}</span>
+          <span class="plan-none">No eligible course — see Progress for options</span></div></div>`;
+      }
+      const sel = courses[0];
+      const alts = courses.slice(1);
+      const badges = `${levelBadge(sel.level)}${sel.conditional?'<span class="badge-conditional">&#9203; Conditional</span>':''}${(sel.suggested_grade?`<span class="badge-target">&#127919; ${sel.suggested_grade} needed</span>`:'')}`;
+      const altHtml = alts.length ? alts.map(a => `
+        <div class="alt-row" onclick="this.closest('.plan-row').querySelector('.plan-course-name').textContent='${esc(a.name)}'">
+          <div style="flex:1;"><div class="alt-name">${esc(a.name)} ${levelBadge(a.level)}</div>
+          ${a.reason?`<div class="alt-reason">${esc(a.reason)}</div>`:''}</div>
+          <span class="pc-code">${esc(a.course_code)}</span>
+        </div>`).join('') : '<p class="alt-reason" style="margin-top:8px;">No alternative courses available for this slot.</p>';
+      return `
+        <div class="plan-row" id="prow-${si}">
+          <div class="plan-main">
+            <span class="plan-subject">${label}</span>
+            <span class="plan-course"><span class="plan-course-name">${esc(sel.name)}</span> ${badges} <span class="pc-code">${esc(sel.course_code)}</span></span>
+            <span></span>
+            ${alts.length?`<button class="plan-change" onclick="document.getElementById('prow-${si}').classList.toggle('expanded')">View alternatives</button>`:'<span style="font-size:12px;color:var(--g400);">—</span>'}
+          </div>
+          <div class="plan-alts">${altHtml}</div>
+        </div>`;
+    }).join('');
+
+    const yearNote = suggestedGrade
+      ? `<p style="font-size:12px;color:var(--g500);margin:14px 2px 0;">&#127919; Target grade <strong>${suggestedGrade}</strong> for each selected course. ${isFirstYear?'Future years assume you achieve this each year.':'This projected year assumes '+suggestedGrade+' in every prior year.'}</p>`
       : '';
 
-    const noteText = suggestedGrade
-      ? (isFirstYear
-          ? `&#127919; <strong>Target grade: ${suggestedGrade}</strong> for each #1 course below. Future years are projected assuming you achieved ${suggestedGrade} each year.`
-          : `&#127919; <strong>Projected year.</strong> Courses shown assume you achieved ${suggestedGrade} in every prior year. Maintain that grade to stay on this track.`)
-      : '';
-    const note = noteText
-      ? `${provisionalBanner}<div class="year-note">${noteText}</div>`
-      : provisionalBanner;
-
-    el.innerHTML = note + `<div class="slots">${
-      ordered.map(slot => {
-        const courses = (slots[slot]||[]).filter(c => c.eligible !== false);
-        return `
-          <div class="slot-card">
-            <div class="slot-head">${SLOT_LABEL[slot]||slot.replace(/_/g,' ')}</div>
-            ${courses.length === 0
-              ? '<div class="no-courses">No eligible courses</div>'
-              : courses.slice(0,3).map((c,i) => courseRow(c, i+1, maxScore)).join('')}
-          </div>`;
-      }).join('')
-    }</div>`;
+    el.innerHTML = stats + banner + `<div class="plan-list">${rows}</div>` + yearNote;
   }
 
   function levelBadge(level) {
