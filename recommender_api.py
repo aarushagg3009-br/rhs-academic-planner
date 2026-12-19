@@ -472,10 +472,16 @@ def parse_transcript(body: ParseTranscriptRequest) -> list[dict]:
         {"A+","A","A-","B+","B","B-","C+","C","C-","D+","D","D-","F"}
     )
     _CATALOG_CODES = {c["course_code"].upper() for c in _rules.get("courses", [])}
+    # Build known MS codes from rules (ms_equivalent + ms_equivalent_alt fields) plus static set
     _KNOWN_MS_CODES = {
         "SCI8","ENG8","LA8","SS8","SPAN_8","FR_8","LATIN_8","ALGEBRA_I_8",
-        "MS-PE","MS-ART",
+        "MS-PE","MS-ART","MS-MTH","MS-ALG-ACC","MS-SP8B","MS-SP8A",
     }
+    for _c in _rules.get("courses", []):
+        for _field in ("ms_equivalent","ms_equivalent_alt","ms_equivalent_alt2"):
+            _ms = _c.get("constraints", {}).get(_field, "")
+            if _ms:
+                _KNOWN_MS_CODES.add(_ms.upper())
     _GPA_PTS = {
         "A+":4.0,"A":4.0,"A-":3.7,"B+":3.3,"B":3.0,"B-":2.7,
         "C+":2.3,"C":2.0,"C-":1.7,"D+":1.3,"D":1.0,"D-":0.7,"F":0.0,

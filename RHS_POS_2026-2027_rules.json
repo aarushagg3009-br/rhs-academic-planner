@@ -1523,7 +1523,8 @@
           "math",
           "algebra_1"
         ],
-        "ms_equivalent": "ALGEBRA_I_8"
+        "ms_equivalent": "ALGEBRA_I_8",
+        "ms_equivalent_alt": "MS-ALG-ACC"
       }
     },
     {
@@ -1611,12 +1612,25 @@
       ],
       "duration": "full_year",
       "prerequisites": {
-        "type": "min_grade",
-        "course_codes": [
-          "ALGEBRA_I_8"
-        ],
-        "min_gpa": 4.0,
-        "label": "A (or B- in Accelerated Algebra I)"
+        "type": "any_of",
+        "conditions": [
+          {
+            "type": "min_grade",
+            "course_codes": [
+              "ALGEBRA_I_8"
+            ],
+            "min_gpa": 4.0,
+            "label": "A (or B- in Accelerated Algebra I)"
+          },
+          {
+            "type": "min_grade",
+            "course_codes": [
+              "MS-ALG-ACC"
+            ],
+            "min_gpa": 2.7,
+            "label": "B- in Accelerated Algebra I"
+          }
+        ]
       },
       "constraints": {
         "fulfills": [
@@ -2968,7 +2982,8 @@
         "fulfills": [
           "world_language"
         ],
-        "ms_equivalent": "SPAN_8"
+        "ms_equivalent": "SPAN_8",
+        "ms_equivalent_alt2": "MS-SP8B"
       }
     },
     {

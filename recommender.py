@@ -257,7 +257,8 @@ _LANG_PREFIX: dict[str, str] = {
 
 def _build_ms_lang_maps(rules: dict) -> tuple[dict[str, str], dict[str, str]]:
     """
-    Derive two lookup maps from the rules JSON by reading ms_equivalent fields.
+    Derive two lookup maps from the rules JSON by reading ms_equivalent* fields
+    on RHS courses (supports ms_equivalent, ms_equivalent_alt, ms_equivalent_alt2).
 
     Returns:
         ms_to_family  — {ms_code: language_family}  (world-language courses only)
@@ -266,15 +267,17 @@ def _build_ms_lang_maps(rules: dict) -> tuple[dict[str, str], dict[str, str]]:
     ms_to_family: dict[str, str] = {}
     ms_to_equiv: dict[str, str] = {}
     for course in rules.get("courses", []):
-        ms_code = course.get("constraints", {}).get("ms_equivalent", "")
-        if not ms_code:
-            continue
+        constraints = course.get("constraints", {})
         rhs_code = course["course_code"]
-        ms_to_equiv[ms_code.upper()] = rhs_code
         digits = "".join(c for c in rhs_code if c.isdigit())
         family = _LANG_PREFIX.get(digits[:2]) if len(digits) >= 2 else None
-        if family:
-            ms_to_family[ms_code.upper()] = family
+        for field in ("ms_equivalent", "ms_equivalent_alt", "ms_equivalent_alt2"):
+            ms_code = constraints.get(field, "")
+            if not ms_code:
+                continue
+            ms_to_equiv[ms_code.upper()] = rhs_code
+            if family:
+                ms_to_family[ms_code.upper()] = family
     return ms_to_family, ms_to_equiv
 
 
@@ -601,9 +604,14 @@ def check_graduation(rules: dict, plan: dict) -> list[dict]:
     course_map = {c["course_code"]: c for c in rules.get("courses", [])}
     course_groups = rules.get("course_groups", {})
 
-    # Collect top eligible course per slot per year
+    # Collect top eligible course per slot per year.
+    # Only RHS high-school courses count toward the 120-credit graduation total;
+    # grade-8 / middle-school entries (grade_level == 8) are excluded (ALL-02).
     top_courses: list[dict] = []
-    for slots in plan.values():
+    for year_key, slots in plan.items():
+        grade_num = int(year_key.replace("grade_", "")) if year_key.startswith("grade_") else 9
+        if grade_num < 9:
+            continue
         for courses in slots.values():
             eligible = [c for c in courses if c.get("eligible", False)]
             if eligible:
@@ -749,7 +757,7 @@ def needs_math_support(transcript: list[dict]) -> bool:
     Return True when the student's math record suggests they would benefit
     from Algebra I Seminar support (F or D- in any math-equivalent course).
     """
-    _MATH_MS_CODES = {"ALGEBRA_I_8", "MS-MTH"}
+    _MATH_MS_CODES = {"ALGEBRA_I_8", "MS-MTH", "MS-ALG-ACC"}
     _WEAK = {"F", "D-"}
     for entry in transcript:
         code  = str(entry.get("course_code", "")).upper()
