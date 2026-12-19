@@ -305,7 +305,9 @@ def _collect_coreqs(node: dict, rules: dict) -> list[str]:
         result.append(f"Concurrent enrollment required in: {', '.join(names)}")
     elif t == "concurrent_group":
         label = node.get("group_label", node.get("group", "").replace("_", " "))
-        result.append(f"Concurrent enrollment required in: {label} or higher")
+        # group_label often already reads "… or higher"; don't duplicate it.
+        suffix = "" if "or higher" in label.lower() else " or higher"
+        result.append(f"Concurrent enrollment required in: {label}{suffix}")
     elif t in ("all_of", "any_of"):
         for child in node.get("conditions", []):
             result.extend(_collect_coreqs(child, rules))

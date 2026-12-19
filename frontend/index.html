@@ -1541,17 +1541,7 @@
     btn.disabled = true;
     btn.innerHTML = '<div class="spin"></div> Generating...';
 
-    // Language preference comes from the Customize card's continuation dropdown,
-    // falling back to the profile's world-language field.
-    const langContinue = document.getElementById('lang-continue')?.value || '';
-    const prefLangRaw = langContinue || document.getElementById('pref-language').value;
-    const basePayload = {
-      student_grade: parseInt(document.getElementById('student-grade').value),
-      career_tracks: getCareerTracks(),
-      transcript:    getTranscript(),
-      // '' (not sure) and '__none__' (new language) both mean no preference boost
-      preferred_language: (prefLangRaw && prefLangRaw !== '__none__') ? prefLangRaw : null,
-    };
+    const basePayload = buildPayload();
 
     const PATHWAY_TIERS = {
       balanced:    'state_flagship',
@@ -1698,7 +1688,7 @@
         : '';
       tsBox.innerHTML = `<div class="year-note" style="margin-bottom:14px;">
         &#128202; <strong>Transcript summary</strong> — ${gpaLine}
-        <div style="margin-top:4px;">HS credits earned <strong>${ta.hs_credits_earned}</strong>${ta.hs_credits_in_progress ? ` · in progress ${ta.hs_credits_in_progress}` : ''} · minimum remaining <strong>${ta.remaining_credits_min}</strong> of 120</div>
+        <div style="margin-top:4px;">HS credits earned <strong>${ta.hs_credits_earned}</strong>${ta.hs_credits_in_progress ? ` · in progress ${ta.hs_credits_in_progress}` : ''} · remaining before pending <strong>${ta.remaining_credits_min}</strong> of 120</div>
         ${provLine}${inProgLine}
       </div>`;
       tsBox.style.display = '';
@@ -1792,7 +1782,6 @@
     const slotOrder = ['english','math','science','social_studies','world_language','elective_1','elective_2','pe_health'];
     const ordered = [...slotOrder.filter(s => s in slots), ...Object.keys(slots).filter(s => !slotOrder.includes(s))];
 
-    const sels = planSelections[year] || (planSelections[year] = {});
     const rows = ordered.map((slot) => {
       const courses = (slots[slot]||[]).filter(c => c.eligible !== false);
       const label = SLOT_LABEL[slot] || slot.replace(/_/g,' ');
@@ -1800,9 +1789,8 @@
         return `<div class="plan-row"><div class="plan-main"><span class="plan-subject">${label}</span>
           <span class="plan-none">No eligible course — see Progress for options</span></div></div>`;
       }
-      // Honor any user override, else the top-ranked course
-      const idx = (sels[slot] != null && sels[slot] < courses.length) ? sels[slot] : 0;
-      const sel = courses[idx];
+      // The backend pins any locked choice to the front, so courses[0] is selected.
+      const sel = courses[0];
       const hasAlts = courses.length > 1;
       const badges = `${levelBadge(sel.level)}${sel.conditional?'<span class="badge-conditional">&#9203; Conditional</span>':''}${(sel.suggested_grade?`<span class="badge-target">&#127919; ${sel.suggested_grade} needed</span>`:'')}`;
       return `
@@ -1861,7 +1849,7 @@
         <div class="gp-title">&#127891; Graduation progress</div>
         <button class="gp-export" onclick="window.print()">&#128229; Export plan</button>
       </div>
-      <div class="gp-sub">${earned} of ${total} credits earned${pending?` &nbsp;+&nbsp; ${pending} pending`:''} &nbsp;·&nbsp; ${remaining} remaining</div>
+      <div class="gp-sub">${earned} of ${total} credits earned${pending?` &nbsp;+&nbsp; ${pending} pending`:''} &nbsp;·&nbsp; ${remaining} remaining after pending</div>
       <div class="gp-overall">
         <span class="seg-earned" style="width:${pctEarned}%"></span>
         <span class="seg-pending" style="width:${pctPending}%"></span>
@@ -1894,8 +1882,9 @@
     const plan = _currentPlan();
     const courses = (plan?.[year]?.[slot] || []).filter(c => c.eligible !== false);
     if (!courses.length) return;
-    const sels = planSelections[year] || {};
-    const pick = (sels[slot] != null && sels[slot] < courses.length) ? sels[slot] : 0;
+    const chosenCode = (planSelections[year] || {})[slot];
+    const found = courses.findIndex(c => c.course_code === chosenCode);
+    const pick = found >= 0 ? found : 0;   // backend pins the locked course first
     _modalCtx = { year, slot, courses, pick };
     renderCourseDetail();
     document.getElementById('course-modal').classList.add('open');
@@ -1906,9 +1895,9 @@
     const c = courses[pick];
     const statusTxt = c.conditional ? 'Conditionally eligible' : 'Eligible';
     const statusCol = c.conditional ? 'var(--gold-dark)' : 'var(--green)';
-    // Grade threshold / interim grade pulled from the course's reasons & warnings
-    const threshold = (c.blocking_reasons||[]).find(r=>/need|or better/i.test(r))
-      || (c.suggested_grade ? `${c.suggested_grade} suggested to stay competitive` : '—');
+    // Actual prerequisite minimum (if the course lists one) vs the recommended
+    // college-readiness target grade — shown as separate rows, not conflated.
+    const threshold = (c.blocking_reasons||[]).find(r=>/need|or better/i.test(r)) || 'No minimum prerequisite grade';
     const interim = (c.warnings||[]).find(w=>/in-progress|provisional/i.test(w));
     const concurrent = (c.corequisites||[]).join('; ') || (c.warnings||[]).find(w=>/concurrent/i.test(w)) || '';
 
@@ -1942,12 +1931,47 @@
 
   function pickAlt(i) { _modalCtx.pick = i; renderCourseDetail(); }
 
-  function saveSelection() {
-    const { year, slot, pick } = _modalCtx;
-    (planSelections[year] || (planSelections[year] = {}))[slot] = pick;
-    closeCourseDetail();
-    const plan = _currentPlan();
-    renderYear(activeYear, plan[activeYear], activeYear === Object.keys(plan)[0], window._provisionalPlan);
+  const PATHWAY_TIERS_MAP = { balanced:'state_flagship', honors:'top20_30', accelerated:'ivy_top10' };
+
+  // Reusable payload builder (profile + transcript + language + locked selections).
+  function buildPayload(extra) {
+    const langContinue = document.getElementById('lang-continue')?.value || '';
+    const prefLangRaw = langContinue || document.getElementById('pref-language').value;
+    return {
+      student_grade: parseInt(document.getElementById('student-grade').value),
+      career_tracks: getCareerTracks(),
+      transcript:    getTranscript(),
+      preferred_language: (prefLangRaw && prefLangRaw !== '__none__') ? prefLangRaw : null,
+      selections: planSelections,
+      ...(extra || {}),
+    };
+  }
+
+  // Saving a course change re-invokes the rules engine with the choice LOCKED,
+  // so concurrent prerequisites revalidate, downstream years recalculate, and
+  // the graduation tracker recomputes (DEF-02 / DEF-03).
+  async function saveSelection() {
+    const { year, slot, pick, courses } = _modalCtx;
+    (planSelections[year] || (planSelections[year] = {}))[slot] = courses[pick].course_code;
+    const saveBtn = document.getElementById('cm-save');
+    saveBtn.disabled = true; saveBtn.innerHTML = '<div class="spin"></div> Updating…';
+    try {
+      const tier = PATHWAY_TIERS_MAP[activePathway] || 'state_flagship';
+      const res = await fetch(`${API}/recommend`, {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify(buildPayload({ target_tier: tier })),
+      });
+      if (!res.ok) throw new Error((await res.json().catch(()=>({}))).detail || `Server ${res.status}`);
+      const data = await res.json();
+      allPathways[activePathway] = data;
+      planData = data.plan;
+      closeCourseDetail();
+      renderResults(data, window._provisionalPlan);   // re-render dashboard + graduation from the recomputed plan
+    } catch (e) {
+      alert('Could not update the plan: ' + e.message);
+    } finally {
+      saveBtn.disabled = false; saveBtn.textContent = 'Save selection';
+    }
   }
 
   function closeCourseDetail() {

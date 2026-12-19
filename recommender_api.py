@@ -222,6 +222,10 @@ class StudentProfile(BaseModel):
         default=None,
         description="Language the student wants to study/continue (spanish, french, latin, italian, asl). None = no preference.",
     )
+    selections: Optional[dict] = Field(
+        default=None,
+        description="Locked course choices per year: {'grade_11': {'math': '3070'}}. Rebuilds the plan with these fixed, revalidating concurrent prereqs and downstream years.",
+    )
 
 
 class EvaluateRequest(BaseModel):
@@ -359,6 +363,7 @@ def recommend(profile: StudentProfile) -> dict:
         profile.career_tracks,
         profile.target_tier,
         preferred_language=profile.preferred_language,
+        selections=profile.selections,
     )
     filtered = {
         year: {
@@ -561,6 +566,18 @@ def parse_transcript(body: ParseTranscriptRequest) -> dict:
         "C+":2.3,"C":2.0,"C-":1.7,"D+":1.3,"D":1.0,"D-":0.7,"F":0.0,
     }
 
+    def _is_recognized_pe_health(code: str, name: str) -> bool:
+        """PE/Health marking-period courses use synthetic codes (PE9-1, HLTH10, …)
+        that aren't in the catalog but are recognised by name/pattern — so they
+        are not flagged as unresolved mappings (IMP-01)."""
+        c, n = code.upper(), name.lower()
+        if c.startswith("PE") or c.startswith("HLTH") or c == "MS-PE":
+            return True
+        return any(w in n for w in (
+            "physical education", "health", "project adventure",
+            "fitness", "driver education", "intro to sport", "introduction to sport",
+        ))
+
     def _suggest_ms_code(name: str) -> str:
         n = name.lower()
         # Pre-Algebra is NOT Algebra I — do not suggest ALGEBRA_I_8
@@ -654,7 +671,7 @@ def parse_transcript(body: ParseTranscriptRequest) -> dict:
                 ),
             })
             row_blocked = True
-        elif code not in _CATALOG_CODES and code not in _KNOWN_MS_CODES:
+        elif code not in _CATALOG_CODES and code not in _KNOWN_MS_CODES and not _is_recognized_pe_health(code, name):
             sc = _suggest_ms_code(name)
             warnings.append({
                 "type": "unknown_code",

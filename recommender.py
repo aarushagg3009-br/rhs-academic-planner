@@ -419,6 +419,7 @@ def build_slate(
     target_tier: str,
     current_schedule: list[str] | None = None,
     preferred_language: str | None = None,
+    locked: dict | None = None,
 ) -> dict[str, list[CourseRecommendation]]:
     """
     Build a prioritised course slate for *student_grade*.
@@ -541,11 +542,26 @@ def build_slate(
 
     # --- Second pass: enforce concurrent requirements ---
     # The "planned schedule" is the top eligible course in each slot this year.
-    # Re-evaluate any course whose prereqs include a concurrent node against it,
-    # so e.g. AP Physics 1 is only eligible when Precalculus-or-higher is in the
-    # same year's math slot.
+    # Apply the student's locked course choices: move the chosen course to the
+    # front of its slot so it becomes the selected one for schedule purposes.
+    locked = locked or {}
+    for slot, code in locked.items():
+        recs = results.get(slot)
+        if not recs:
+            continue
+        idx = next((i for i, r in enumerate(recs) if r.course_code == code), None)
+        if idx is not None and idx > 0:
+            recs.insert(0, recs.pop(idx))
+
+    # Re-evaluate any course whose prereqs include a concurrent node against the
+    # planned schedule, so e.g. AP Physics 1 is only eligible when Precalculus-
+    # or-higher is in the same year's math slot. The schedule reflects the
+    # student's locked choices, so changing the math course revalidates Physics.
     planned_schedule: list[str] = []
     for slot in SLOTS:
+        if slot in locked and any(r.course_code == locked[slot] for r in results[slot]):
+            planned_schedule.append(locked[slot])
+            continue
         for rec in results[slot]:
             if rec.eligible:
                 planned_schedule.append(rec.course_code)
@@ -561,7 +577,9 @@ def build_slate(
                 rec.eligible = False
                 rec.blocking_reasons = re_eval["reasons"]
                 rec.score *= 0.1
-        results[slot].sort(key=lambda r: r.score, reverse=True)
+        # Keep a locked (still-eligible) course pinned to the front after re-sort
+        pinned = locked.get(slot)
+        results[slot].sort(key=lambda r: (r.course_code != pinned, -r.score))
 
     # Enforce per-grade AP cap across slots (core slots get priority)
     if grade_ap_cap is not None:
@@ -588,14 +606,21 @@ def build_multi_year_plan(
     career_tracks: list[str],
     target_tier: str,
     preferred_language: str | None = None,
+    selections: dict | None = None,
 ) -> dict:
     """
     Return recommended slates for every grade from *student_grade* through 12.
 
-    Grade N+1 onwards is simulated by assuming the student took the #1 eligible
+    Grade N+1 onwards is simulated by assuming the student took the chosen
     course per slot each year and achieved the tier target grade.
+
+    *selections* = {"grade_11": {"math": "3070"}, ...} locks a specific course
+    into a slot. The plan is rebuilt with that choice, which revalidates
+    concurrent prerequisites and recalculates every downstream year — so a
+    changed Grade 11 math course re-checks AP Physics and reshapes Grade 12.
     """
     target_grade = TIER_GRADE_TARGET.get(target_tier, "B+")
+    selections = selections or {}
     result: dict[str, dict] = {}
 
     # In-progress courses (currently enrolled, no final grade) are assumed to be
@@ -611,8 +636,9 @@ def build_multi_year_plan(
             simulated.append(e)
 
     for grade in range(student_grade, 13):
+        locked = selections.get(f"grade_{grade}") or {}
         slate = build_slate(rules, simulated, grade, career_tracks, target_tier,
-                            preferred_language=preferred_language)
+                            preferred_language=preferred_language, locked=locked)
 
         # Annotate rank-1 eligible course per slot with suggested_grade
         year_dicts: dict[str, list[dict]] = {}
@@ -628,7 +654,7 @@ def build_multi_year_plan(
 
         result[f"grade_{grade}"] = year_dicts
 
-        # Simulate this year's top picks as completed so the next year can
+        # Simulate this year's chosen courses as completed so the next year can
         # unlock courses that require them as prerequisites.
         if grade < 12:
             for slot in SLOTS:
