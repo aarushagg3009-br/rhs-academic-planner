@@ -31,7 +31,7 @@ async def test_health_ok(client: AsyncClient):
     assert r.status_code == 200
     data = r.json()
     assert data["status"] == "ok"
-    assert data["courses_loaded"] == 119
+    assert data["courses_loaded"] == 124
 
 
 # ---------------------------------------------------------------------------
@@ -41,7 +41,7 @@ async def test_health_ok(client: AsyncClient):
 async def test_courses_returns_all(client: AsyncClient):
     r = await client.get("/courses")
     assert r.status_code == 200
-    assert len(r.json()) == 119
+    assert len(r.json()) == 124
 
 
 async def test_courses_filter_by_level(client: AsyncClient):
@@ -150,7 +150,7 @@ async def test_evaluate_missing_student_grade_422(client: AsyncClient):
 # /recommend — structure
 # ---------------------------------------------------------------------------
 
-async def test_recommend_returns_two_year_keys(client: AsyncClient):
+async def test_recommend_returns_multi_year_keys(client: AsyncClient):
     payload = {
         "transcript": GRADE_10_TRANSCRIPT,
         "student_grade": 10,
@@ -159,32 +159,43 @@ async def test_recommend_returns_two_year_keys(client: AsyncClient):
     }
     r = await client.post("/recommend", json=payload)
     assert r.status_code == 200
-    data = r.json()
-    assert "grade_10" in data
-    assert "grade_11" in data
+    plan = r.json()["plan"]
+    # Entering grade 10 → plan spans grades 10 through 12
+    assert "grade_10" in plan
+    assert "grade_11" in plan
+    assert "grade_12" in plan
 
 
 async def test_recommend_grade_12_returns_single_year(client: AsyncClient):
     payload = {"transcript": [], "student_grade": 12}
     r = await client.post("/recommend", json=payload)
     assert r.status_code == 200
+    plan = r.json()["plan"]
+    assert set(plan.keys()) == {"grade_12"}
+
+
+async def test_recommend_includes_graduation_check(client: AsyncClient):
+    payload = {"transcript": GRADE_10_TRANSCRIPT, "student_grade": 10}
+    r = await client.post("/recommend", json=payload)
     data = r.json()
-    assert set(data.keys()) == {"grade_12"}
+    assert "plan" in data
+    assert "graduation_check" in data
+    assert "math_support_recommended" in data
 
 
 async def test_recommend_all_slots_present(client: AsyncClient):
     payload = {"transcript": GRADE_10_TRANSCRIPT, "student_grade": 10}
     r = await client.post("/recommend", json=payload)
-    data = r.json()
-    for year in data.values():
+    plan = r.json()["plan"]
+    for year in plan.values():
         assert set(year.keys()) == SLOTS
 
 
 async def test_recommend_only_eligible_courses(client: AsyncClient):
     payload = {"transcript": GRADE_10_TRANSCRIPT, "student_grade": 10}
     r = await client.post("/recommend", json=payload)
-    data = r.json()
-    for year in data.values():
+    plan = r.json()["plan"]
+    for year in plan.values():
         for slot_courses in year.values():
             for course in slot_courses:
                 assert course["eligible"] is True, f"{course['course_code']} should be eligible in /recommend"
@@ -193,8 +204,8 @@ async def test_recommend_only_eligible_courses(client: AsyncClient):
 async def test_recommend_at_most_three_per_slot(client: AsyncClient):
     payload = {"transcript": GRADE_10_TRANSCRIPT, "student_grade": 10}
     r = await client.post("/recommend", json=payload)
-    data = r.json()
-    for year in data.values():
+    plan = r.json()["plan"]
+    for year in plan.values():
         for slot, courses in year.items():
             assert len(courses) <= 3, f"{slot} has {len(courses)} courses (max 3)"
 

@@ -1,0 +1,12 @@
+RHS Academic Planner - Regression Set 3 (T21-T25)
+Five fictional Grade 8 transcripts; 37 checks with expected outcomes.
+Source: supplied Ridge High School Program of Studies 2026-2027 (printed page numbers); prior regression analysis. No actual execution of the updated app.
+
+1. Extract the five PDFs. Upload each separately and compare to grade8_set3_manifest.csv.
+2. Verify synthetic middle-school course code mappings before testing eligibility. MS-ALG-ACC is Accelerated Algebra I, MS-MTH is Math 8, MS-SP8B is Spanish 8B; these are test fixture codes, NOT confirmed WAMS codes. Use a test mapping or confirm via UI. Do not infer high-school Algebra I from Math 8.
+3. Run each row of grade8_set3_test_cases_expected_results.csv; fill Actual result, Pass / Fail / Not run, and Notes / defect ID. T22 contains a deliberate identical duplicate; validate/log it and confirm removal.
+4. Future-grade/candidate-injection and recovery tests are manual scenario or unit tests, not automatically provable from a Grade 8 PDF. If UI does not permit them, run against the rules engine or mark Not run (do not claim pass). Reset state to the original profile before independent variants. T21-06 and T21-07 are a paired regression; T25-04 and T25-05 are sequential recovery.
+5. Eligible alternatives are accepted; exact recommendation ranking is NOT graded. All future plans are provisional until actual grades, prerequisites, student preferences, availability and approvals are known. Invalid/missing data must not produce a falsely validated plan.
+6. GPA values are synthetic credit-weighted on a 4.0 scale: A+/A 4, A- 3.7, B+ 3.3, B 3, B- 2.7, C+ 2.3, C 2, C- 1.7, D+ 1.3, D 1, D- 0.7, F 0. Include PE and F attempted credits for fixture arithmetic; earned credits exclude F. This is NOT the official Ridge high-school GPA (official policy excludes courses such as PE). Alternative clearly labeled GPA methods are not defects merely for differing from the test convention.
+7. T25 manual A- correction is an assumed test input, not an official conversion of 92. T24 and T25 must have no authoritative GPA/credit total until corrected.
+8. Release gate: all P0 checks should pass; investigate all P1 fails. Also rerun prior 20 transcripts and boundary suite. Use only synthetic data for testing.

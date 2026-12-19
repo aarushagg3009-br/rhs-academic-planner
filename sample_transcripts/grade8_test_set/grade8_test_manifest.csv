@@ -1,0 +1,11 @@
+﻿Filename,Fictional student,Scenario,Grades (SCI8 / ENG8 / LA8 / MS-MTH / SS8 / MS-PE),Rows (including intentional duplicate),Displayed credits earned,Displayed GPA,Suggested validation
+grade8_01_excellent.pdf,Maya Chen,Valid: exceptionally strong all-round achievement,A+ / A / A+ / A+ / A / A,6,25.0,4.00,Accept six recognized courses; verify GPA and math placement.
+grade8_02_strong_stem.pdf,Ethan Patel,Valid: STEM-leaning high achiever,A- / B+ / A / A+ / B+ / A-,6,25.0,3.63,Accept six courses; compare math/science with profile 01.
+grade8_03_mixed_strengths.pdf,Sofia Rivera,Valid: English/social studies stronger than math,B / A- / B+ / C+ / B+ / A,6,25.0,3.19,Accept six courses; math pathway should respect lower math grade.
+grade8_04_average.pdf,Noah Brooks,Valid: mid-range academic performance,C+ / C / B- / B / C- / B+,6,25.0,2.40,Accept six courses; verify moderate placement.
+grade8_05_struggling.pdf,Leah Morgan,Valid: failing math and low grades,D+ / C- / C / F / D / B-,6,20.0,1.27,Recognize F; distinguish attempted from earned credits; do not assume math passed.
+grade8_06_missing_grade.pdf,Aiden Park,Error: Pre-Algebra final grade blank,B+ / A- / B / (blank) / B / A,6,N/A,N/A,Flag missing grade; do not assign a default or infer math eligibility.
+grade8_07_invalid_grade.pdf,Isabella Reed,Error: math final grade is Z,A / B+ / A- / Z / B+ / A-,6,N/A,N/A,"Flag invalid grade; request correction, not an automatic conversion."
+grade8_08_unknown_code.pdf,Liam Foster,Error: science code SCI88X does not match sample catalog,B+ / B / A- / A / B+ / A,6,25.0,3.49,Flag unknown code; retain original text for review.
+grade8_09_duplicate_conflict.pdf,Amelia Stone,Error: duplicate MS-MTH row with conflicting final grade D,A- / B+ / A / B+ / B / A,7,25.0,3.46,Flag conflicting duplicate; do not double count credits or silently choose a grade.
+grade8_10_inconsistent_totals.pdf,Lucas Bennett,Error: displayed credits and GPA intentionally incorrect,C / B- / C+ / B / C / A,6,40.0,4.00,Recompute six-row credits/GPA; flag displayed summary mismatch.

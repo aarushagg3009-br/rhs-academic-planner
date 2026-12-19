@@ -207,6 +207,10 @@ class StudentProfile(BaseModel):
         default="state_flagship",
         description="College selectivity target — controls how heavily AP/Honors courses are weighted",
     )
+    preferred_language: Optional[str] = Field(
+        default=None,
+        description="Language the student wants to study/continue (spanish, french, latin, italian, asl). None = no preference.",
+    )
 
 
 class EvaluateRequest(BaseModel):
@@ -302,12 +306,32 @@ def recommend(profile: StudentProfile) -> dict:
     """
     tx_dicts = [e.model_dump() for e in profile.transcript]
 
+    # Backend validation gate — never rely on the frontend alone. Reject
+    # transcripts with conflicting duplicate records (same course code, two
+    # different grades) before generating any plan.
+    _seen: dict[str, str] = {}
+    for e in tx_dicts:
+        code = str(e.get("course_code", "")).strip().upper()
+        grade = str(e.get("grade", "")).strip().upper()
+        if not code:
+            continue
+        if code in _seen and _seen[code] != grade:
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    f"Conflicting grades for course '{code}' ({_seen[code]} and {grade}). "
+                    f"Resolve the conflict before generating a plan."
+                ),
+            )
+        _seen[code] = grade
+
     plan = build_multi_year_plan(
         _rules,
         tx_dicts,
         profile.student_grade,
         profile.career_tracks,
         profile.target_tier,
+        preferred_language=profile.preferred_language,
     )
     filtered = {
         year: {

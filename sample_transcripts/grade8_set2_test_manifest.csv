@@ -1,0 +1,11 @@
+﻿Filename,Fictional student,Scenario,Grades (SCI8 / ENG8 / LA8 / MS-MTH / SS8 / MS-PE),Rows (including intentional duplicate),Displayed credits earned,Displayed GPA,Suggested validation
+grade8_11_high_achiever.pdf,Oliver Kim,Valid: strong academic performance with A- math,B+ / A / A- / A- / A / B+,6,25.0,3.70,Accept six courses; evaluate math eligibility using A- rather than rounding.
+grade8_12_science_strength.pdf,Grace Whitaker,Valid: excellent science with weak math,A+ / B / B- / C- / A- / B+,6,25.0,3.08,Accept six courses and evaluate each subject independently.
+grade8_13_humanities_strength.pdf,Arjun Mehta,Valid: strong humanities and borderline STEM grades,B- / A+ / A / B- / A+ / A,6,25.0,3.48,"Verify B- is preserved; compare with exact prerequisites, not overall GPA."
+grade8_14_consistent_b.pdf,Chloe Sullivan,Valid: consistent B in every course,B / B / B / B / B / B,6,25.0,3.00,Accept six courses; calculate consistent GPA of 3.00.
+grade8_15_low_science.pdf,Marcus Hayes,Valid: failed science with low passing math grade,F / C- / D+ / D- / C / B,6,20.0,1.31,"Recognize F, exclude science from earned credits and preserve D- math."
+grade8_16_negative_credits.pdf,Nina Walsh,Error: negative science credits (-5.0),B / B+ / A- / A / B / A,6,N/A,N/A,Flag negative course credits; do not subtract from graduation totals.
+grade8_17_missing_code.pdf,Julian Roy,Error: missing Pre-Algebra course code,A- / B / B+ / B+ / A / A-,6,25.0,3.50,Ask for confirmation or resolve by exact unique name; do not silently infer eligibility.
+grade8_18_exact_duplicate.pdf,Zoe Carter,Error: identical duplicate Pre-Algebra row,A / A- / B+ / A- / B / B+,7,25.0,3.54,Identify exact duplicate; do not count the same course or its credits twice.
+grade8_19_numeric_grade.pdf,Dylan Brooks,Edge case: Pre-Algebra grade expressed as numeric 92,B+ / A- / A / 92 / B+ / A,6,N/A,N/A,"Preserve original value; translate only with documented grading rules, otherwise request review."
+grade8_20_scanned_pdf.pdf,Elena Shah,Edge case: scanned image-only PDF with no selectable text,A- / B / B+ / A / A- / A+,6,25.0,3.61,"Use OCR if supported, or report a clear manual-entry alternative; never generate an empty plan silently."

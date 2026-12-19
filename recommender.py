@@ -416,6 +416,7 @@ def build_slate(
     career_tracks: list[str],
     target_tier: str,
     current_schedule: list[str] | None = None,
+    preferred_language: str | None = None,
 ) -> dict[str, list[CourseRecommendation]]:
     """
     Build a prioritised course slate for *student_grade*.
@@ -501,6 +502,15 @@ def build_slate(
         elif fam and started_languages and fam not in started_languages:
             score -= 20
 
+        # Explicit student language preference (from the UI prompt). Boosts the
+        # chosen language so a student with no prior record isn't defaulted to
+        # whichever language happens to sort first (e.g. Latin).
+        if fam and preferred_language:
+            if fam == preferred_language.lower():
+                score += 60
+            else:
+                score -= 15
+
         # For struggling students (cumulative GPA below B-), downrank above-CP courses
         # so the recommender doesn't push Enriched/Honors/AP on a C-average student.
         cum_gpa = tx.cumulative_weighted_gpa()
@@ -580,6 +590,7 @@ def build_multi_year_plan(
     student_grade: int,
     career_tracks: list[str],
     target_tier: str,
+    preferred_language: str | None = None,
 ) -> dict:
     """
     Return recommended slates for every grade from *student_grade* through 12.
@@ -592,7 +603,8 @@ def build_multi_year_plan(
     simulated = list(transcript)
 
     for grade in range(student_grade, 13):
-        slate = build_slate(rules, simulated, grade, career_tracks, target_tier)
+        slate = build_slate(rules, simulated, grade, career_tracks, target_tier,
+                            preferred_language=preferred_language)
 
         # Annotate rank-1 eligible course per slot with suggested_grade
         year_dicts: dict[str, list[dict]] = {}
@@ -782,17 +794,29 @@ def check_graduation(rules: dict, plan: dict) -> list[dict]:
         "note": f"{ce_earned:.0f} / {ce_req:.0f} credits projected",
     })
 
-    # PE / Health — 3.75 credits/year × 4 = 15
+    # PE / Health — mandatory every year. 3.75 min earned/year × 4 = 15 min;
+    # 5 scheduled/year × 4 = 20 scheduled. Also enforce ANNUAL compliance.
     pe_per_yr = float(grad.get("pe_health", {}).get("credits_per_year", 3.75))
     pe_req_total = pe_per_yr * 4
     pe_earned = credits_by_cat.get("pe_health", 0)
+    # Annual compliance: every grade 9–12 in the plan must schedule a PE/Health course
+    pe_years_scheduled = 0
+    for year_key, slots in plan.items():
+        g = int(year_key.replace("grade_", "")) if year_key.startswith("grade_") else 0
+        if g < 9:
+            continue
+        pe_slot = slots.get("pe_health", [])
+        if any(c.get("eligible", False) for c in pe_slot):
+            pe_years_scheduled += 1
+    annual_ok = pe_years_scheduled >= 4
     results.append({
         "requirement": "PE / Health",
-        "status": _status(pe_earned, pe_req_total),
+        "status": "met" if (pe_earned >= pe_req_total and annual_ok) else _status(pe_earned, pe_req_total),
         "earned": pe_earned, "required": pe_req_total,
         "note": (
-            f"{pe_earned:.0f} / {pe_req_total:.0f} credits projected"
-            + (" — no PE courses in catalog yet" if pe_earned == 0 else "")
+            f"{pe_earned:.0f} scheduled / {pe_req_total:.0f} min earned — "
+            f"{pe_years_scheduled}/4 years scheduled"
+            + ("" if annual_ok else " (annual PE/Health required every year)")
         ),
     })
 
@@ -803,7 +827,7 @@ def check_graduation(rules: dict, plan: dict) -> list[dict]:
         "requirement": "Total Credits",
         "status": _status(total_earned, total_req),
         "earned": total_earned, "required": total_req,
-        "note": f"{total_earned:.0f} / {total_req:.0f} projected (PE, free periods excluded)",
+        "note": f"{total_earned:.0f} / {total_req:.0f} credits projected (grades 9–12 top picks)",
     })
 
     return results

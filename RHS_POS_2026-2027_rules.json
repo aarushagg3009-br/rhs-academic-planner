@@ -1528,11 +1528,11 @@
       }
     },
     {
-      "course_code": "3025",
+      "course_code": "3030",
       "name": "Algebra I Seminar",
       "department": "Mathematics",
       "level": "CP",
-      "credits": 2.5,
+      "credits": 3,
       "grade_levels": [
         9,
         10
@@ -1543,8 +1543,10 @@
       },
       "constraints": {
         "fulfills": [],
-        "note": "Academic support course. Taken concurrently with Algebra I for students who need additional reinforcement. Recommended by counselor placement."
-      }
+        "note": "Academic support course, 2 days per 4-day cycle. CP Pass/Fail \u2014 does not affect GPA. Taken concurrently with Algebra I on counselor/teacher recommendation.",
+        "excluded_from_gpa": true
+      },
+      "grading": "pass_fail"
     },
     {
       "course_code": "3040",
@@ -3951,6 +3953,90 @@
       "duration": "one_semester",
       "prerequisites": {
         "type": "none"
+      }
+    },
+    {
+      "course_code": "PE9",
+      "name": "Freshman PE & Health",
+      "department": "Physical Education",
+      "level": "CP",
+      "credits": 5.0,
+      "grade_levels": [
+        9
+      ],
+      "duration": "full_year",
+      "prerequisites": {
+        "type": "none"
+      },
+      "constraints": {
+        "fulfills": [
+          "pe_health"
+        ],
+        "mandatory": true,
+        "note": "MP1 Project Adventure (1.25), MP2 Introduction to Fitness & Wellness (1.25), MP3 Introduction to Sport (1.25), MP4 Freshman Health & Wellness (1.25). 5 scheduled credits; 3.75 minimum earned per attendance year."
+      }
+    },
+    {
+      "course_code": "PE10",
+      "name": "PE & Health 10",
+      "department": "Physical Education",
+      "level": "CP",
+      "credits": 5.0,
+      "grade_levels": [
+        10
+      ],
+      "duration": "full_year",
+      "prerequisites": {
+        "type": "none"
+      },
+      "constraints": {
+        "fulfills": [
+          "pe_health"
+        ],
+        "mandatory": true,
+        "note": "Physical Education and Health 10. 5 scheduled credits; 3.75 minimum earned per attendance year."
+      }
+    },
+    {
+      "course_code": "PE11",
+      "name": "PE & Health 11",
+      "department": "Physical Education",
+      "level": "CP",
+      "credits": 5.0,
+      "grade_levels": [
+        11
+      ],
+      "duration": "full_year",
+      "prerequisites": {
+        "type": "none"
+      },
+      "constraints": {
+        "fulfills": [
+          "pe_health"
+        ],
+        "mandatory": true,
+        "note": "Physical Education and Health 11. 5 scheduled credits; 3.75 minimum earned per attendance year."
+      }
+    },
+    {
+      "course_code": "PE12",
+      "name": "PE & Health 12",
+      "department": "Physical Education",
+      "level": "CP",
+      "credits": 5.0,
+      "grade_levels": [
+        12
+      ],
+      "duration": "full_year",
+      "prerequisites": {
+        "type": "none"
+      },
+      "constraints": {
+        "fulfills": [
+          "pe_health"
+        ],
+        "mandatory": true,
+        "note": "Physical Education and Health 12. 5 scheduled credits; 3.75 minimum earned per attendance year."
       }
     }
   ]

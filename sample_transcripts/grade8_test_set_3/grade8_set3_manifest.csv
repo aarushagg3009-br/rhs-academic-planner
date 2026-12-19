@@ -1,0 +1,6 @@
+﻿ID,Filename,Student,Fixture type,Input rows,Expected unique validated rows,Synthetic attempted credits,Synthetic earned credits,Synthetic credit-weighted GPA,Simple grade-point average (diagnostic only),Raw grades
+T21,grade8_21_standard_math_high_science.pdf,Nora Ellis,valid,6,6,25.0,25.0,3.73,3.72,SCI8: A-; ENG8: A+; LA8: B+; MS-MTH: A+; SS8: B+; MS-PE: A
+T22,grade8_22_accelerated_math_spanish_duplicate.pdf,Rohan Desai,duplicate,8,7,30.0,30.0,3.55,3.54,SCI8: A; ENG8: A-; LA8: A-; MS-ALG-ACC: B-; MS-ALG-ACC: B-; SS8: A-; MS-PE: B+; MS-SP8B: A-
+T23,grade8_23_failed_science_math_support.pdf,Mia Bennett,valid,6,6,25.0,20.0,1.57,1.78,SCI8: F; ENG8: C; LA8: C-; MS-MTH: D-; SS8: C+; MS-PE: A
+T24,grade8_24_negative_science_credits.pdf,Leo Morgan,negative,6,review,N/A,N/A,N/A,N/A,SCI8: A; ENG8: A; LA8: A-; MS-MTH: B; SS8: A-; MS-PE: B
+T25,grade8_25_missing_math_code_numeric_grade.pdf,Isha Rao,missing_numeric,6,review,N/A,N/A,N/A,N/A,SCI8: B+; ENG8: A-; LA8: A; (missing): 92; SS8: B+; MS-PE: A

@@ -248,6 +248,16 @@ def _eval_node(
     return False, [f"Unknown prerequisite type: '{t}'"]
 
 
+def _has_concurrent(node: dict) -> bool:
+    """Return True if a prerequisite tree contains a concurrent requirement."""
+    t = node.get("type", "none")
+    if t in ("concurrent", "concurrent_group"):
+        return True
+    if t in ("all_of", "any_of"):
+        return any(_has_concurrent(child) for child in node.get("conditions", []))
+    return False
+
+
 def _collect_coreqs(node: dict, rules: dict) -> list[str]:
     """Walk prereq tree and return all concurrent-enrollment requirements as strings."""
     result: list[str] = []
@@ -339,6 +349,15 @@ def evaluate(
     prereqs_met, prereq_reasons = _eval_node(prereq_node, tx, rules, student_grade, current_schedule)
     reasons.extend(prereq_reasons)
 
+    # Conditional eligibility: when no schedule context is given, a concurrent
+    # requirement is soft-passed rather than verified. Flag this so callers do
+    # not treat it as fully satisfied.
+    conditional = (
+        prereqs_met
+        and current_schedule is None
+        and _has_concurrent(prereq_node)
+    )
+
     # Corequisites
     corequisites = _collect_coreqs(prereq_node, rules)
     for coq in course.get("corequisites", []):
@@ -372,6 +391,7 @@ def evaluate(
 
     return {
         "eligible": eligible,
+        "conditional": conditional,
         "course_code": course_code,
         "course_name": course.get("name", ""),
         "prereqs_met": prereqs_met,

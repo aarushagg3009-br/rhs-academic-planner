@@ -1,7 +1,8 @@
 {
   "permissions": {
     "allow": [
-      "Bash(python3 -c ' *)"
+      "Bash(python3 -c ' *)",
+      "Bash(unzip -o grade8_transcript_test_set_3.zip -d grade8_test_set_3)"
     ]
   }
 }

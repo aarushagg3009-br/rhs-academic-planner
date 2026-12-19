@@ -451,6 +451,18 @@
           </select>
         </div>
 
+        <div class="fgroup">
+          <label for="pref-language">World Language <span style="font-weight:400;color:var(--g400)">(previously studied / want to study)</span></label>
+          <select id="pref-language">
+            <option value="" selected>Not sure / No preference</option>
+            <option value="spanish">Spanish</option>
+            <option value="french">French</option>
+            <option value="latin">Latin</option>
+            <option value="asl">American Sign Language</option>
+            <option value="__none__">None — starting a new language</option>
+          </select>
+        </div>
+
         <div class="fgroup fg-full">
           <label>Career Interests <span style="font-weight:400;color:var(--g400)">(select up to 3)</span></label>
           <div class="cb-grid" id="career-tracks">
@@ -952,10 +964,13 @@
     btn.disabled = true;
     btn.innerHTML = '<div class="spin"></div> Generating...';
 
+    const prefLangRaw = document.getElementById('pref-language').value;
     const basePayload = {
       student_grade: parseInt(document.getElementById('student-grade').value),
       career_tracks: getCareerTracks(),
       transcript:    getTranscript(),
+      // '' (not sure) and '__none__' (new language) both mean no preference boost
+      preferred_language: (prefLangRaw && prefLangRaw !== '__none__') ? prefLangRaw : null,
     };
 
     const PATHWAY_TIERS = {
@@ -1097,7 +1112,7 @@
     if (mathSupport) {
       msBox.innerHTML = `<div class="math-support-note">
         &#128218; <strong>Math Support Recommended:</strong> Your transcript shows a weak math record.
-        Consider requesting <strong>Algebra I Seminar (3025)</strong> alongside Algebra I — speak with your
+        Consider requesting <strong>Algebra I Seminar (3030)</strong> alongside Algebra I — speak with your
         counselor about academic support placement before the school year begins.
       </div>`;
     }
