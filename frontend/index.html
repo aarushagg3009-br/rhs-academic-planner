@@ -417,6 +417,39 @@
     }
     .gp-export:hover { background:#f5ead0; }
 
+    /* ── Course detail modal ── */
+    .modal-overlay {
+      display:none; position:fixed; inset:0; background:rgba(15,34,25,.45); z-index:200;
+      align-items:center; justify-content:center; padding:20px;
+    }
+    .modal-overlay.open { display:flex; }
+    .modal {
+      background:#fff; border-radius:16px; width:100%; max-width:620px; max-height:90vh; overflow:auto;
+      box-shadow:0 20px 60px rgba(6,40,28,.3);
+    }
+    .modal-head { padding:18px 22px 14px; border-bottom:1px solid var(--g100); }
+    .modal-back { background:none; border:none; color:var(--g500); font-size:13px; cursor:pointer; padding:0; margin-bottom:8px; }
+    .modal-title { font-size:20px; font-weight:700; color:var(--g900); letter-spacing:-.4px; }
+    .modal-body { padding:18px 22px; display:grid; grid-template-columns:1fr 1fr; gap:22px; }
+    @media (max-width:560px){ .modal-body { grid-template-columns:1fr; } }
+    .md-attr { display:flex; justify-content:space-between; gap:12px; padding:9px 0; border-bottom:1px solid var(--g100); font-size:13px; }
+    .md-attr:last-child { border-bottom:none; }
+    .md-attr .k { color:var(--g500); }
+    .md-attr .v { font-weight:600; color:var(--g900); text-align:right; }
+    .md-note { margin-top:14px; background:var(--blue-light); border:1px solid var(--blue-mid); border-radius:10px; padding:10px 12px; font-size:12px; color:var(--blue-dark); line-height:1.5; }
+    .md-alts-title { font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:var(--g400); margin-bottom:8px; }
+    .md-alt {
+      display:flex; align-items:flex-start; gap:10px; padding:11px 12px; border:1px solid var(--g200);
+      border-radius:10px; margin-bottom:8px; cursor:pointer;
+    }
+    .md-alt:hover { border-color:var(--blue); }
+    .md-alt.selected { border-color:var(--blue); background:var(--blue-light); }
+    .md-alt .radio { width:16px; height:16px; border-radius:50%; border:2px solid var(--g300); flex-shrink:0; margin-top:1px; }
+    .md-alt.selected .radio { border-color:var(--blue); background:radial-gradient(circle,var(--blue) 42%,transparent 46%); }
+    .md-alt .an { font-weight:600; font-size:13px; color:var(--g900); display:flex; gap:7px; align-items:center; flex-wrap:wrap; }
+    .md-alt .ar { font-size:12px; color:var(--g500); margin-top:2px; }
+    .modal-foot { padding:14px 22px 20px; border-top:1px solid var(--g100); display:flex; justify-content:flex-end; gap:10px; }
+
     /* ── Math support note ── */
     .math-support-note {
       background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px;
@@ -876,6 +909,21 @@
     </div><!-- /view-area -->
   </div><!-- /main -->
 </div><!-- /shell -->
+
+<!-- ── Course detail modal ── -->
+<div class="modal-overlay" id="course-modal" onclick="if(event.target===this)closeCourseDetail()">
+  <div class="modal">
+    <div class="modal-head">
+      <button class="modal-back" onclick="closeCourseDetail()">&#8592; Back to plan</button>
+      <div class="modal-title" id="cm-title">Course</div>
+    </div>
+    <div class="modal-body" id="cm-body"></div>
+    <div class="modal-foot">
+      <button class="btn btn-secondary btn-sm" onclick="closeCourseDetail()">Cancel</button>
+      <button class="btn btn-primary btn-sm" id="cm-save" onclick="saveSelection()">Save selection</button>
+    </div>
+  </div>
+</div>
 
 <!-- ── Mobile bottom navigation ── -->
 <nav class="bottom-nav" id="bottom-nav">
@@ -1661,31 +1709,27 @@
     const slotOrder = ['english','math','science','social_studies','world_language','elective_1','elective_2','pe_health'];
     const ordered = [...slotOrder.filter(s => s in slots), ...Object.keys(slots).filter(s => !slotOrder.includes(s))];
 
-    const rows = ordered.map((slot, si) => {
+    const sels = planSelections[year] || (planSelections[year] = {});
+    const rows = ordered.map((slot) => {
       const courses = (slots[slot]||[]).filter(c => c.eligible !== false);
       const label = SLOT_LABEL[slot] || slot.replace(/_/g,' ');
       if (!courses.length) {
         return `<div class="plan-row"><div class="plan-main"><span class="plan-subject">${label}</span>
           <span class="plan-none">No eligible course — see Progress for options</span></div></div>`;
       }
-      const sel = courses[0];
-      const alts = courses.slice(1);
+      // Honor any user override, else the top-ranked course
+      const idx = (sels[slot] != null && sels[slot] < courses.length) ? sels[slot] : 0;
+      const sel = courses[idx];
+      const hasAlts = courses.length > 1;
       const badges = `${levelBadge(sel.level)}${sel.conditional?'<span class="badge-conditional">&#9203; Conditional</span>':''}${(sel.suggested_grade?`<span class="badge-target">&#127919; ${sel.suggested_grade} needed</span>`:'')}`;
-      const altHtml = alts.length ? alts.map(a => `
-        <div class="alt-row" onclick="this.closest('.plan-row').querySelector('.plan-course-name').textContent='${esc(a.name)}'">
-          <div style="flex:1;"><div class="alt-name">${esc(a.name)} ${levelBadge(a.level)}</div>
-          ${a.reason?`<div class="alt-reason">${esc(a.reason)}</div>`:''}</div>
-          <span class="pc-code">${esc(a.course_code)}</span>
-        </div>`).join('') : '<p class="alt-reason" style="margin-top:8px;">No alternative courses available for this slot.</p>';
       return `
-        <div class="plan-row" id="prow-${si}">
+        <div class="plan-row">
           <div class="plan-main">
             <span class="plan-subject">${label}</span>
             <span class="plan-course"><span class="plan-course-name">${esc(sel.name)}</span> ${badges} <span class="pc-code">${esc(sel.course_code)}</span></span>
             <span></span>
-            ${alts.length?`<button class="plan-change" onclick="document.getElementById('prow-${si}').classList.toggle('expanded')">View alternatives</button>`:'<span style="font-size:12px;color:var(--g400);">—</span>'}
+            <button class="plan-change" onclick="openCourseDetail('${year}','${slot}')">${hasAlts?'Change course':'Details'}</button>
           </div>
-          <div class="plan-alts">${altHtml}</div>
         </div>`;
     }).join('');
 
@@ -1754,6 +1798,78 @@
           ${actions}
         </div>
       </div>`;
+  }
+
+  // ── Course detail modal ───────────────────────────────────────────────────
+  // planSelections[year][slot] = chosen course index (override of the top pick)
+  const planSelections = {};
+  let _modalCtx = null;   // { year, slot, courses, pick }
+
+  function _currentPlan() { return allPathways[activePathway]?.plan ?? planData; }
+
+  function openCourseDetail(year, slot) {
+    const plan = _currentPlan();
+    const courses = (plan?.[year]?.[slot] || []).filter(c => c.eligible !== false);
+    if (!courses.length) return;
+    const sels = planSelections[year] || {};
+    const pick = (sels[slot] != null && sels[slot] < courses.length) ? sels[slot] : 0;
+    _modalCtx = { year, slot, courses, pick };
+    renderCourseDetail();
+    document.getElementById('course-modal').classList.add('open');
+  }
+
+  function renderCourseDetail() {
+    const { courses, pick } = _modalCtx;
+    const c = courses[pick];
+    const statusTxt = c.conditional ? 'Conditionally eligible' : 'Eligible';
+    const statusCol = c.conditional ? 'var(--gold-dark)' : 'var(--green)';
+    // Grade threshold / interim grade pulled from the course's reasons & warnings
+    const threshold = (c.blocking_reasons||[]).find(r=>/need|or better/i.test(r))
+      || (c.suggested_grade ? `${c.suggested_grade} suggested to stay competitive` : '—');
+    const interim = (c.warnings||[]).find(w=>/in-progress|provisional/i.test(w));
+    const concurrent = (c.corequisites||[]).join('; ') || (c.warnings||[]).find(w=>/concurrent/i.test(w)) || '';
+
+    document.getElementById('cm-title').textContent = c.name;
+    const alts = courses.map((a,i) => `
+      <div class="md-alt ${i===pick?'selected':''}" onclick="pickAlt(${i})">
+        <span class="radio"></span>
+        <div style="flex:1;">
+          <div class="an">${esc(a.name)} ${levelBadge(a.level)} ${a.conditional?'<span class="badge-conditional">&#9203; Conditional</span>':''}</div>
+          ${a.reason?`<div class="ar">${esc(a.reason)}</div>`:''}
+        </div>
+        <span class="pc-code" style="align-self:center;">${esc(a.course_code)}</span>
+      </div>`).join('');
+
+    document.getElementById('cm-body').innerHTML = `
+      <div>
+        <div class="md-attr"><span class="k">Status</span><span class="v" style="color:${statusCol}">${statusTxt}</span></div>
+        <div class="md-attr"><span class="k">Level</span><span class="v">${esc(c.level||'—')}</span></div>
+        <div class="md-attr"><span class="k">Grade threshold</span><span class="v">${esc(threshold)}</span></div>
+        ${c.suggested_grade?`<div class="md-attr"><span class="k">Target grade</span><span class="v">${esc(c.suggested_grade)}</span></div>`:''}
+        <div class="md-attr"><span class="k">Credit value</span><span class="v">${c.credits||5} credits</span></div>
+        ${c.constraints?.requires_study_hall?`<div class="md-note">&#9888; Requires a free Study Hall period in your schedule.</div>`:''}
+        ${concurrent?`<div class="md-note">&#8505; ${esc(concurrent)}</div>`:''}
+        ${interim?`<div class="md-note">&#9203; ${esc(interim)}</div>`:''}
+      </div>
+      <div>
+        <div class="md-alts-title">Choose a course for this slot</div>
+        ${alts}
+      </div>`;
+  }
+
+  function pickAlt(i) { _modalCtx.pick = i; renderCourseDetail(); }
+
+  function saveSelection() {
+    const { year, slot, pick } = _modalCtx;
+    (planSelections[year] || (planSelections[year] = {}))[slot] = pick;
+    closeCourseDetail();
+    const plan = _currentPlan();
+    renderYear(activeYear, plan[activeYear], activeYear === Object.keys(plan)[0], window._provisionalPlan);
+  }
+
+  function closeCourseDetail() {
+    document.getElementById('course-modal').classList.remove('open');
+    _modalCtx = null;
   }
 
   function levelBadge(level) {
