@@ -455,7 +455,7 @@ class ParseTranscriptRequest(BaseModel):
 
 
 @app.post("/parse-transcript", tags=["transcript"])
-def parse_transcript(body: ParseTranscriptRequest) -> list[dict]:
+def parse_transcript(body: ParseTranscriptRequest) -> dict:
     """
     Parse one or more base64-encoded PDF transcripts with Claude and return
     a deduplicated list of TranscriptEntry-compatible dicts.
