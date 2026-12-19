@@ -28,3 +28,9 @@ htmlcov/
 # Output / generated files (keep source data, ignore large outputs)
 outputs/
 *.log
+
+# Local SQLite analytics DB (Render uses PostgreSQL via DATABASE_URL)
+planner.db
+
+# Stray generated transcript artifacts in repo root
+/*.html.pdf
