@@ -1417,18 +1417,14 @@
             "type": "any_of",
             "conditions": [
               {
-                "type": "min_grade_group",
-                "group": "honors_or_ap_english_11",
-                "min_gpa": 2.7,
-                "label": "B-",
-                "group_label": "prior Honors/AP English"
+                "type": "completed_group",
+                "group": "english_10",
+                "group_label": "English 10"
               },
               {
-                "type": "min_grade_group",
-                "group": "english_10",
-                "min_gpa": 3.7,
-                "label": "A-",
-                "group_label": "prior CP English"
+                "type": "completed_group",
+                "group": "honors_or_ap_english_11",
+                "group_label": "Honors/AP English 11"
               }
             ]
           }
@@ -1524,7 +1520,11 @@
           "algebra_1"
         ],
         "ms_equivalent": "ALGEBRA_I_8",
-        "ms_equivalent_alt": "MS-ALG-ACC"
+        "ms_equivalent_alt": "MS-ALG-ACC",
+        "ms_equivalent_alt3": "MS-ALG-REG",
+        "ms_equivalent_min_gpa": {
+          "MS-ALG-REG": 2.3
+        }
       }
     },
     {
@@ -1573,6 +1573,28 @@
           "math",
           "geometry"
         ]
+      }
+    },
+    {
+      "course_code": "3032",
+      "name": "Geometry Seminar",
+      "department": "Mathematics",
+      "level": "CP",
+      "credits": 3,
+      "grade_levels": [
+        9,
+        10,
+        11
+      ],
+      "duration": "full_year",
+      "grading": "pass_fail",
+      "prerequisites": {
+        "type": "none"
+      },
+      "constraints": {
+        "fulfills": [],
+        "excluded_from_gpa": true,
+        "note": "Academic support, 2 days per 4-day cycle. CP Pass/Fail, excluded from GPA. Concurrent with Geometry on placement recommendation."
       }
     },
     {
@@ -2303,7 +2325,8 @@
         "summer_work": true,
         "fulfills": [
           "social_studies_us_history"
-        ]
+        ],
+        "approval_required": true
       }
     },
     {

@@ -9,7 +9,7 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from evaluator import evaluate, _load, resolve_course_ref, Transcript
+from evaluator import evaluate, _load, resolve_course_ref, Transcript, _enrich_transcript
 
 # ---------------------------------------------------------------------------
 # Config loading
@@ -284,7 +284,7 @@ def _build_ms_lang_maps(rules: dict) -> tuple[dict[str, str], dict[str, str]]:
         rhs_code = course["course_code"]
         digits = "".join(c for c in rhs_code if c.isdigit())
         family = _LANG_PREFIX.get(digits[:2]) if len(digits) >= 2 else None
-        for field in ("ms_equivalent", "ms_equivalent_alt", "ms_equivalent_alt2"):
+        for field in ("ms_equivalent", "ms_equivalent_alt", "ms_equivalent_alt2", "ms_equivalent_alt3"):
             ms_code = constraints.get(field, "")
             if not ms_code:
                 continue
@@ -429,17 +429,11 @@ def build_slate(
         current_schedule = []
 
     # Enrich the transcript with synthetic RHS-equivalent entries for any MS course
-    # codes that have an ms_equivalent in the rules (e.g. ALGEBRA_I_8 → 3020,
-    # SPAN_8 → 4410). This lets the evaluator satisfy prerequisites that reference
-    # the RHS code even when the student only has the MS code in their transcript.
+    # codes that have an ms_equivalent* field in the rules (e.g. ALGEBRA_I_8 → 3020,
+    # SPAN_8 → 4410, grade-gated MS-ALG-REG → 3020). Shared with the evaluator so
+    # placement/eligibility stay consistent.
     ms_to_family, ms_to_equiv = _build_ms_lang_maps(rules)
-    existing_codes = {e.get("course_code", "").upper() for e in transcript}
-    enriched_transcript = list(transcript)
-    for entry in transcript:
-        ms_code = entry.get("course_code", "").upper()
-        equiv = ms_to_equiv.get(ms_code)
-        if equiv and equiv.upper() not in existing_codes:
-            enriched_transcript.append({**entry, "course_code": equiv})
+    enriched_transcript = _enrich_transcript(rules, transcript)
 
     tx = Transcript(enriched_transcript)
     results: dict[str, list[CourseRecommendation]] = {s: [] for s in SLOTS}

@@ -256,10 +256,20 @@ def test_ap_research_eligible_with_exam_and_english(rules):
 # Already-completed warning
 # ---------------------------------------------------------------------------
 
-def test_already_completed_adds_warning(rules):
+def test_already_passed_blocks_repeat(rules):
+    # A course already passed cannot be repeated for credit → ineligible.
     tx = [{"course_code": "120C", "name": "CP Bio", "grade": "B", "grade_level": 9}]
     result = evaluate(rules, tx, "120C", 10)
-    assert any("Already completed" in w for w in result["warnings"])
+    assert result["eligible"] is False
+    assert any("Already completed and passed" in r for r in result["reasons"])
+
+
+def test_failed_course_eligible_for_recovery(rules):
+    # A failed course (E) remains eligible so it can be retaken/recovered.
+    tx = [{"course_code": "120C", "name": "CP Bio", "grade": "E", "grade_level": 9}]
+    result = evaluate(rules, tx, "120C", 10)
+    assert result["eligible"] is True
+    assert any("recovery" in w.lower() for w in result["warnings"])
 
 
 # ---------------------------------------------------------------------------

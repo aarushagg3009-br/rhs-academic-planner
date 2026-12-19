@@ -16,10 +16,11 @@ GRADE_POINTS: dict[str, float] = {
     "B+": 3.3, "B": 3.0, "B-": 2.7,
     "C+": 2.3, "C": 2.0, "C-": 1.7,
     "D+": 1.3, "D": 1.0, "D-": 0.7,
+    "E": 0.0,   # "E" is the RHS failing grade (zero credit, same as F)
     "F": 0.0,
 }
 
-PASSING_GPA = 1.7  # C- or better constitutes "completion"
+PASSING_GPA = 1.7  # C- or better constitutes "completion"; E/F (0.0) never satisfies a prereq
 
 
 def gpa(grade_str: str) -> float:
@@ -86,8 +87,10 @@ class Transcript:
         return best, best_code
 
     def took_any_in_group(self, rules: dict, group_name: str) -> bool:
+        """True if any course in the group was taken AND passed (grade >= PASSING_GPA).
+        A failed course (E/F) does not satisfy a completion requirement."""
         group = rules.get("course_groups", {}).get(group_name, [])
-        return any(c in self.completed_codes() for c in group)
+        return any(self.best_grade(c) >= PASSING_GPA for c in group)
 
     def cumulative_weighted_gpa(self) -> float:
         if not self._entries:
@@ -115,23 +118,36 @@ def _enrich_transcript(rules: dict, transcript: list[dict]) -> list[dict]:
     Inject synthetic RHS-equivalent entries for MS course codes that have an
     ms_equivalent* field in the rules JSON (e.g. ALGEBRA_I_8 → 3020,
     MS-SP8B → 4410).  Idempotent — skips codes already present.
+
+    An ms_equivalent_min_gpa map on a course gates the mapping: the MS course
+    only confers the RHS equivalent when its grade meets the threshold
+    (e.g. regular 8th-grade Algebra I must be C+ to advance out of Algebra I).
     """
     ms_to_equiv: dict[str, str] = {}
+    ms_min_gpa: dict[str, float] = {}
     for course in rules.get("courses", []):
         rhs = course["course_code"]
-        for field in ("ms_equivalent", "ms_equivalent_alt", "ms_equivalent_alt2"):
-            ms = course.get("constraints", {}).get(field, "")
+        constraints = course.get("constraints", {})
+        for field in ("ms_equivalent", "ms_equivalent_alt", "ms_equivalent_alt2", "ms_equivalent_alt3"):
+            ms = constraints.get(field, "")
             if ms:
                 ms_to_equiv[ms.upper()] = rhs
+        for ms_code, min_g in constraints.get("ms_equivalent_min_gpa", {}).items():
+            ms_min_gpa[ms_code.upper()] = min_g
 
     existing = {e.get("course_code", "").upper() for e in transcript}
     enriched = list(transcript)
     for entry in transcript:
         ms = entry.get("course_code", "").upper()
         equiv = ms_to_equiv.get(ms)
-        if equiv and equiv.upper() not in existing:
-            enriched.append({**entry, "course_code": equiv})
-            existing.add(equiv.upper())
+        if not equiv or equiv.upper() in existing:
+            continue
+        # Honor a grade gate on the equivalence (e.g. regular Algebra I needs C+)
+        gate = ms_min_gpa.get(ms)
+        if gate is not None and gpa(str(entry.get("grade", ""))) < gate:
+            continue
+        enriched.append({**entry, "course_code": equiv})
+        existing.add(equiv.upper())
     return enriched
 
 
@@ -340,9 +356,17 @@ def evaluate(
     if course.get("level") == "AP" and student_grade == 9:
         reasons.append("No AP courses permitted in Grade 9")
 
-    # Already taken
-    if course_code in tx.completed_codes():
-        warnings.append("Already completed — credit cannot be earned twice")
+    # Already taken. A course passed (grade >= PASSING_GPA) cannot be repeated
+    # for credit and is not re-recommended. A failed course (E/F) remains
+    # eligible so it can be recovered/retaken.
+    already_passed = (
+        course_code in tx.completed_codes()
+        and tx.best_grade(course_code) >= PASSING_GPA
+    )
+    if already_passed:
+        reasons.append("Already completed and passed — cannot repeat for credit")
+    elif course_code in tx.completed_codes():
+        warnings.append("Previously attempted (not passed) — eligible for recovery/retake")
 
     # Prerequisites
     prereq_node = course.get("prerequisites", {"type": "none"})
@@ -366,6 +390,7 @@ def evaluate(
 
     # Constraints
     raw = course.get("constraints", {})
+    approval_required = raw.get("approval_required", False)
     constraints = {
         "requires_study_hall": raw.get("requires_study_hall", False),
         "summer_work": raw.get("summer_work", False),
@@ -373,7 +398,17 @@ def evaluate(
         "ap_course": course.get("level") == "AP",
         "dual_enrollment": raw.get("dual_enrollment"),
         "fulfills": raw.get("fulfills", []),
+        "approval_required": approval_required,
     }
+
+    # Courses gated by teacher recommendation / department appeal are eligible by
+    # grade/prereq but NOT unconditional — surface the advisory so the plan is
+    # not presented as a guaranteed placement.
+    if approval_required:
+        warnings.append(
+            "Meets grade/prerequisite thresholds, but placement is not unconditional — "
+            "teacher recommendation and department/supervisor appeal approval required."
+        )
 
     biannual_parity = raw.get("biannual_parity")
     if biannual_parity:
@@ -386,6 +421,7 @@ def evaluate(
     eligible = (
         grade_level_ok
         and prereqs_met
+        and not already_passed
         and not any("Grade 9" in r for r in reasons)
     )
 

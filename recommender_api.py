@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from evaluator import _load, evaluate
 from recommender import build_slate, build_multi_year_plan, check_graduation, needs_math_support, TIER_GRADE_TARGET
+from transcript_analysis import rhs_gpa, hs_credits, latest_completed_grade, remaining_credits
 
 load_dotenv()
 
@@ -156,7 +157,8 @@ CollegeTier = Literal[
 ]
 
 _VALID_GRADES = frozenset(
-    {"A+", "A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "D-", "F"}
+    {"A+", "A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "D-",
+     "E", "F", "P"}  # E = RHS failing grade; P = pass (pass/fail courses)
 )
 
 # ---------------------------------------------------------------------------
@@ -170,6 +172,7 @@ class TranscriptEntry(BaseModel):
     grade: str = Field(..., description="Letter grade earned, e.g. 'B+'")
     grade_level: int = Field(..., ge=8, le=12, description="Grade level when the course was taken (8 for middle-school courses)")
     exam_taken: bool = Field(default=False, description="True if the AP exam was taken for this course")
+    credits: Optional[float] = Field(default=None, description="Credit value (looked up from catalog when omitted)")
 
     @field_validator("grade")
     @classmethod
@@ -292,6 +295,22 @@ def evaluate_course(
     return result
 
 
+_CATALOG_BY_CODE = {c["course_code"].upper(): c for c in _rules.get("courses", [])}
+
+def _enrich_for_analysis(entry: dict) -> dict:
+    """Fill credits / department / level / grading from the catalog when absent."""
+    code = str(entry.get("course_code", "")).upper()
+    cat = _CATALOG_BY_CODE.get(code, {})
+    out = dict(entry)
+    if out.get("credits") is None:
+        out["credits"] = cat.get("credits", 0)
+    out.setdefault("department", cat.get("department", ""))
+    out.setdefault("level", cat.get("level", ""))
+    out.setdefault("grading", cat.get("grading", ""))
+    out.setdefault("constraints", cat.get("constraints", {}))
+    return out
+
+
 @app.post("/recommend", tags=["planning"])
 def recommend(profile: StudentProfile) -> dict:
     """
@@ -340,10 +359,23 @@ def recommend(profile: StudentProfile) -> dict:
         }
         for year, slots in plan.items()
     }
+
+    # Enrich transcript with catalog metadata (credits, department, level) so the
+    # GPA/credit analysis can classify PE, levels and credits correctly.
+    enriched_tx = [_enrich_for_analysis(e) for e in tx_dicts]
+    credits = hs_credits(enriched_tx)
+
     return {
         "plan": filtered,
         "graduation_check": check_graduation(_rules, filtered),
         "math_support_recommended": needs_math_support(tx_dicts),
+        "transcript_analysis": {
+            "latest_completed_grade": latest_completed_grade(enriched_tx),
+            "hs_credits_attempted": credits["attempted"],
+            "hs_credits_earned": credits["earned"],
+            "remaining_credits_min": remaining_credits(enriched_tx),
+            "rhs_gpa": rhs_gpa(enriched_tx),
+        },
     }
 
 
@@ -499,10 +531,10 @@ def parse_transcript(body: ParseTranscriptRequest) -> list[dict]:
     # Build known MS codes from rules (ms_equivalent + ms_equivalent_alt fields) plus static set
     _KNOWN_MS_CODES = {
         "SCI8","ENG8","LA8","SS8","SPAN_8","FR_8","LATIN_8","ALGEBRA_I_8",
-        "MS-PE","MS-ART","MS-MTH","MS-ALG-ACC","MS-SP8B","MS-SP8A",
+        "MS-PE","MS-ART","MS-MTH","MS-ALG-ACC","MS-ALG-REG","MS-SP8B","MS-SP8A",
     }
     for _c in _rules.get("courses", []):
-        for _field in ("ms_equivalent","ms_equivalent_alt","ms_equivalent_alt2"):
+        for _field in ("ms_equivalent","ms_equivalent_alt","ms_equivalent_alt2","ms_equivalent_alt3"):
             _ms = _c.get("constraints", {}).get(_field, "")
             if _ms:
                 _KNOWN_MS_CODES.add(_ms.upper())
