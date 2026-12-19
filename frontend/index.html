@@ -5,40 +5,49 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Academic Planner</title>
   <link rel="manifest" href="/pwa/manifest.webmanifest" />
-  <meta name="theme-color" content="#2563eb" />
+  <meta name="theme-color" content="#064E3B" />
   <link rel="icon" type="image/png" sizes="192x192" href="/pwa/icon-192.png" />
   <link rel="apple-touch-icon" href="/pwa/apple-touch-icon.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-title" content="RHS Planner" />
+  <meta name="apple-mobile-web-app-title" content="Academic Planner" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
     :root {
-      --blue:       #2563eb;
-      --blue-dark:  #1d4ed8;
-      --blue-light: #dbeafe;
-      --blue-mid:   #93c5fd;
-      --green:      #059669;
-      --green-light:#d1fae5;
+      /* Design system: forest green #064E3B, gold #D4AF37, off-white #F8FAFC.
+         Variable names kept as --blue* so existing rules inherit the new hue. */
+      --blue:       #064E3B;   /* forest green (primary) */
+      --blue-dark:  #053c2e;   /* darker green */
+      --blue-light: #e6f0ec;   /* pale green tint */
+      --blue-mid:   #9ac0b1;   /* mid green */
+      --green:      #15803d;
+      --green-light:#dcfce7;
       --red:        #dc2626;
       --red-light:  #fee2e2;
       --amber:      #d97706;
-      --g50:  #f9fafb;
-      --g100: #f3f4f6;
-      --g200: #e5e7eb;
-      --g300: #d1d5db;
-      --g400: #9ca3af;
-      --g500: #6b7280;
-      --g700: #374151;
-      --g900: #111827;
-      --r: 8px;
-      --sh: 0 1px 3px rgba(0,0,0,.1), 0 1px 2px rgba(0,0,0,.06);
+      --amber-light:#fef3c7;
+      --gold:       #D4AF37;   /* academic gold accent */
+      --gold-dark:  #a9842a;
+      --gold-light: #faf5e4;
+      --g50:  #F8FAFC;
+      --g100: #f1f5f4;
+      --g200: #e4eae7;
+      --g300: #cfdad4;
+      --g400: #94a39c;
+      --g500: #64736c;
+      --g700: #374b42;
+      --g900: #0f2219;
+      --r: 12px;
+      --sh: 0 1px 3px rgba(6,40,28,.07), 0 1px 2px rgba(6,40,28,.04);
     }
 
     body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       background: var(--g50);
       color: var(--g900);
       line-height: 1.5;
@@ -47,21 +56,23 @@
 
     /* ── Navbar ── */
     .nav {
-      background: var(--blue);
+      background: linear-gradient(135deg, #16412d 0%, #1b5e3f 100%);
       color: #fff;
-      height: 58px;
+      height: 60px;
       display: flex;
       align-items: center;
       padding: 0 24px;
-      gap: 14px;
-      box-shadow: var(--sh);
+      gap: 12px;
+      box-shadow: 0 2px 10px rgba(16,40,28,.18);
       position: sticky;
       top: 0;
       z-index: 50;
+      border-bottom: 2px solid var(--gold);
     }
-    .nav-logo { font-size: 18px; font-weight: 700; letter-spacing: -.4px; }
-    .nav-sep  { opacity: .35; }
-    .nav-sub  { font-size: 13px; opacity: .75; }
+    .nav-logo { font-size: 18px; font-weight: 700; letter-spacing: -.4px; display:flex; align-items:center; gap:8px; }
+    .nav-logo::before { content: "\1F393"; font-size: 17px; }
+    .nav-sep  { opacity: .3; }
+    .nav-sub  { font-size: 13px; opacity: .8; }
 
     /* ── Layout ── */
     .wrap { max-width: 980px; margin: 0 auto; padding: 32px 20px 60px; }
@@ -411,24 +422,157 @@
 
     /* ── Hint text ── */
     .hint { font-size: 12px; color: var(--g400); margin-top: 8px; }
+
+    /* ══ App shell: sidebar + topbar + views ══ */
+    #shell { display: flex; min-height: 100vh; }
+    .sidebar {
+      width: 210px; flex-shrink: 0;
+      background: linear-gradient(180deg, #16412d 0%, #123524 100%);
+      color: #fff; padding: 18px 14px; position: sticky; top: 0; height: 100vh;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .sidebar .sb-brand { display:flex; align-items:center; gap:9px; font-weight:700; font-size:15px; padding: 6px 8px 18px; }
+    .sidebar .sb-brand::before { content:"\1F393"; font-size:18px; }
+    .sb-link {
+      display:flex; align-items:center; gap:11px; padding: 10px 12px; border-radius: 9px;
+      font-size: 14px; color: #cfe3d7; cursor: pointer; transition: background .12s, color .12s; border:none; background:none; width:100%; text-align:left;
+    }
+    .sb-link .sb-ic { font-size: 15px; width: 18px; text-align:center; }
+    .sb-link:hover { background: rgba(255,255,255,.07); color:#fff; }
+    .sb-link.active { background: rgba(255,255,255,.14); color:#fff; font-weight:600; }
+    .sb-foot { margin-top:auto; font-size:11px; color:#8fb3a0; line-height:1.5; padding: 10px 8px; }
+
+    .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .topbar {
+      height: 56px; background:#fff; border-bottom:1px solid var(--g200);
+      display:flex; align-items:center; gap:12px; padding: 0 24px; position: sticky; top:0; z-index: 40;
+    }
+    .topbar .tb-logo { font-weight:700; font-size:15px; color: var(--g900); }
+    .topbar .tb-badge {
+      background: var(--gold-light); color:#7a5c0a; border:1px solid #ecd9a0;
+      font-size:11px; font-weight:600; padding:3px 10px; border-radius:20px;
+    }
+    .topbar .tb-spacer { flex:1; }
+    .topbar .tb-user { font-size:13px; color:var(--g500); display:flex; align-items:center; gap:6px; }
+
+    .view-area { flex:1; padding: 28px 32px 56px; max-width: 1040px; width:100%; }
+    .view { display:none; }
+    .view.active { display:block; animation: fadeIn .2s ease; }
+    @keyframes fadeIn { from { opacity:0; transform: translateY(4px); } to { opacity:1; transform:none; } }
+    .view-title { font-size: 24px; font-weight:700; letter-spacing:-.5px; color:var(--g900); margin-bottom: 4px; }
+    .view-head { display:flex; align-items:flex-end; justify-content:space-between; margin-bottom: 20px; flex-wrap:wrap; gap:10px; }
+    .view-step { font-size:13px; color:var(--g400); font-weight:600; }
+
+    /* Wizard progress */
+    .wizard { display:flex; align-items:center; margin: 4px 0 26px; }
+    .wz-step { display:flex; align-items:center; gap:9px; }
+    .wz-dot {
+      width:26px; height:26px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+      font-size:12px; font-weight:700; background:var(--g200); color:var(--g500); flex-shrink:0;
+    }
+    .wz-step.done .wz-dot { background:var(--green); color:#fff; }
+    .wz-step.current .wz-dot { background:var(--blue); color:#fff; }
+    .wz-label { font-size:13px; color:var(--g500); }
+    .wz-step.current .wz-label { color:var(--g900); font-weight:600; }
+    .wz-line { flex:1; height:2px; background:var(--g200); margin: 0 10px; min-width:24px; }
+    .wz-line.done { background:var(--green); }
+
+    /* Welcome */
+    .welcome-hero h1 { font-size:34px; line-height:1.12; letter-spacing:-1px; color:var(--g900); max-width:560px; }
+    .welcome-hero .lead { font-size:16px; color:var(--g500); margin-top:14px; max-width:520px; line-height:1.55; }
+    .grade-rail { display:flex; align-items:center; gap:6px; margin: 28px 0; flex-wrap:wrap; }
+    .grade-pill {
+      background:var(--blue-light); border:1px solid var(--blue-mid); color:var(--blue-dark);
+      border-radius:10px; padding:12px 20px; font-weight:600; font-size:14px;
+    }
+    .grade-pill.future { background:var(--blue); color:#fff; border-color:var(--blue); }
+    .grade-arrow { color:var(--g400); }
+    .hero-btns { display:flex; gap:12px; flex-wrap:wrap; margin-top:8px; }
+    .welcome-note {
+      margin-top:26px; background:var(--gold-light); border:1px solid #ecd9a0; color:#7a5c0a;
+      border-radius:10px; padding:12px 16px; font-size:13px;
+    }
+
+    @media (max-width: 760px) {
+      .sidebar { position:fixed; left:-230px; transition:left .22s; z-index:100; box-shadow:0 0 30px rgba(0,0,0,.3); }
+      .sidebar.open { left:0; }
+      .view-area { padding: 20px 16px 48px; }
+      .sb-toggle { display:inline-flex !important; }
+      .welcome-hero h1 { font-size:27px; }
+    }
+    .sb-toggle { display:none; background:none; border:none; font-size:20px; cursor:pointer; color:var(--g700); }
+
+    /* Mobile bottom nav */
+    .bottom-nav { display:none; }
+    @media (max-width: 760px) {
+      .bottom-nav {
+        display:flex; position:fixed; bottom:0; left:0; right:0; z-index:90;
+        background:#fff; border-top:1px solid var(--g200); box-shadow:0 -2px 10px rgba(6,40,28,.06);
+      }
+      .bn-item {
+        flex:1; border:none; background:none; cursor:pointer; padding:8px 0 10px;
+        display:flex; flex-direction:column; align-items:center; gap:3px;
+        font-size:11px; color:var(--g500);
+      }
+      .bn-item span { font-size:18px; }
+      .bn-item.active { color:var(--blue); font-weight:600; }
+      .main { padding-bottom: 64px; }
+      .sidebar { display:none; }
+    }
   </style>
 </head>
 <body>
 
-<nav class="nav">
-  <span class="nav-logo">Academic Planner</span>
-  <span class="nav-sep">|</span>
-  <span class="nav-sub">Ridge High School &nbsp;·&nbsp; 2026–2027</span>
-</nav>
+<div id="shell">
+  <!-- ── Sidebar (desktop) ── -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sb-brand">Academic&nbsp;Planner</div>
+    <button class="sb-link active" data-nav="welcome"    onclick="navTo('welcome')"><span class="sb-ic">&#127968;</span> Home</button>
+    <button class="sb-link"        data-nav="plan"       onclick="navTo('plan')"><span class="sb-ic">&#128197;</span> My Plan</button>
+    <button class="sb-link"        data-nav="transcript" onclick="navTo('transcript')"><span class="sb-ic">&#128196;</span> Transcript</button>
+    <button class="sb-link"        data-nav="graduation" onclick="navTo('graduation')"><span class="sb-ic">&#128202;</span> Progress</button>
+    <button class="sb-link"        data-nav="profile"    onclick="navTo('profile')"><span class="sb-ic">&#128100;</span> Profile</button>
+    <div class="sb-foot">Independent student-built tool.<br>Review plans with your counselor.</div>
+  </aside>
 
-<div class="wrap">
+  <div class="main">
+    <header class="topbar">
+      <button class="sb-toggle" onclick="document.getElementById('sidebar').classList.toggle('open')">&#9776;</button>
+      <span class="tb-logo">Academic Planner</span>
+      <span class="tb-badge">2026–2027 Catalog</span>
+      <span class="tb-spacer"></span>
+      <span class="tb-user"><span>&#128100;</span> Student</span>
+    </header>
 
-  <div style="background:var(--blue-light);border:1px solid var(--blue-mid);border-radius:6px;padding:10px 14px;margin-bottom:16px;font-size:12px;color:#1e40af;line-height:1.5;">
+    <div class="view-area">
+
+    <!-- ══ 01 Welcome ══ -->
+    <section id="view-welcome" class="view active">
+      <div class="welcome-hero">
+        <h1>Plan your future with confidence</h1>
+        <p class="lead">Build a personalized academic plan from Grade 9 to Grade 12 using the 2026–2027 catalog. Track courses, meet graduation requirements, and explore a pathway to your goals.</p>
+        <div class="grade-rail">
+          <span class="grade-pill">Grade 9</span><span class="grade-arrow">&#8594;</span>
+          <span class="grade-pill">Grade 10</span><span class="grade-arrow">&#8594;</span>
+          <span class="grade-pill">Grade 11</span><span class="grade-arrow">&#8594;</span>
+          <span class="grade-pill future">Grade 12</span>
+        </div>
+        <div class="hero-btns">
+          <button class="btn btn-primary" onclick="navTo('profile')">Create my academic plan &nbsp;&#8594;</button>
+          <button class="btn btn-secondary" onclick="startSample()">Try a sample transcript</button>
+        </div>
+        <div class="welcome-note">&#9432;&nbsp; <strong>Independent student project</strong> · Not an official school website. Nothing you enter is stored — it is used only in your session and discarded when you leave.</div>
+      </div>
+    </section>
+
+  <div class="wrap" style="display:none;">
+
+    <div style="background:var(--blue-light);border:1px solid var(--blue-mid);border-radius:var(--r);padding:10px 14px;margin-bottom:16px;font-size:12px;color:var(--blue-dark);line-height:1.5;">
     &#128274;&nbsp;<strong>Your privacy is protected.</strong> No personal information, transcripts, grades, or subject data is stored. Everything you enter is used only within your session to generate course recommendations and is discarded when you leave.
   </div>
 
   <!-- ── Step 1: Profile ── -->
-  <div class="card">
+  <div class="card" id="anchor-profile">
     <div class="card-head">
       <div class="step-num">1</div>
       <div class="card-title">Student Profile</div>
@@ -489,7 +633,7 @@
   </div>
 
   <!-- ── Step 2: Transcript ── -->
-  <div class="card">
+  <div class="card" id="anchor-transcript">
     <div class="card-head">
       <div class="step-num">2</div>
       <div class="card-title">Transcript</div>
@@ -627,8 +771,67 @@
 
 </div><!-- /wrap -->
 
+    </div><!-- /view-area -->
+  </div><!-- /main -->
+</div><!-- /shell -->
+
+<!-- ── Mobile bottom navigation ── -->
+<nav class="bottom-nav" id="bottom-nav">
+  <button class="bn-item active" data-nav="welcome"    onclick="navTo('welcome')"><span>&#127968;</span>Home</button>
+  <button class="bn-item"        data-nav="plan"       onclick="navTo('plan')"><span>&#128197;</span>My Plan</button>
+  <button class="bn-item"        data-nav="graduation" onclick="navTo('graduation')"><span>&#128202;</span>Progress</button>
+  <button class="bn-item"        data-nav="profile"    onclick="navTo('profile')"><span>&#128100;</span>Profile</button>
+</nav>
+
 <script>
   const API = '';
+
+  // ── View router ────────────────────────────────────────────────────────────
+  // 'welcome' shows the hero; every other destination shows the build/results
+  // flow (the .wrap) and scrolls to the relevant section.
+  const NAV_ANCHORS = {
+    profile:    'anchor-profile',
+    transcript: 'anchor-transcript',
+    plan:       'results',
+    graduation: 'grad-tracker',
+  };
+  function navTo(dest) {
+    const welcome = document.getElementById('view-welcome');
+    const wrap = document.querySelector('.wrap');
+    document.getElementById('sidebar').classList.remove('open');
+    // Highlight nav items (sidebar + bottom nav)
+    document.querySelectorAll('[data-nav]').forEach(b =>
+      b.classList.toggle('active', b.dataset.nav === dest));
+
+    if (dest === 'welcome') {
+      welcome.classList.add('active');
+      wrap.style.display = 'none';
+      window.scrollTo(0, 0);
+      return;
+    }
+    welcome.classList.remove('active');
+    wrap.style.display = '';
+    const anchor = document.getElementById(NAV_ANCHORS[dest]);
+    if (anchor && anchor.offsetParent !== null) {
+      anchor.scrollIntoView({ behavior:'smooth', block:'start' });
+    } else {
+      window.scrollTo(0, 0);
+    }
+  }
+
+  function startSample() {
+    const sample = [
+      { course_code:'120H', name:'Honors Biology',          grade:'A',  grade_level:9, credits:6, status:'completed' },
+      { course_code:'210H', name:'Honors English 9',        grade:'A-', grade_level:9, credits:5, status:'completed' },
+      { course_code:'304H', name:'Honors Geometry',         grade:'A',  grade_level:9, credits:5, status:'completed' },
+      { course_code:'510H', name:'Honors Global History 2', grade:'B+', grade_level:9, credits:5, status:'completed' },
+      { course_code:'442H', name:'Honors Spanish II',       grade:'A',  grade_level:9, credits:5, status:'completed' },
+    ];
+    navTo('transcript');
+    populateTranscript(sample);
+    switchTab('manual');
+    document.getElementById('student-grade').value = '10';
+  }
   // E is Ridge's official failing grade; P = pass (pass/fail courses)
   const GRADES = ['A+','A','A-','B+','B','B-','C+','C','C-','D+','D','D-','E','P'];
   const SLOT_LABEL = {
