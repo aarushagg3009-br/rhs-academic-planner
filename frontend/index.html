@@ -383,6 +383,40 @@
     .grad-item-note { color:var(--g500); line-height:1.4; }
     .grad-icon { margin-right:4px; }
 
+    /* ── Graduation progress page ── */
+    .gp-head { display:flex; align-items:flex-end; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:6px; }
+    .gp-title { font-size:18px; font-weight:700; color:var(--g900); }
+    .gp-sub { font-size:13px; color:var(--g500); margin-bottom:14px; }
+    .gp-overall { height:16px; border-radius:10px; overflow:hidden; display:flex; background:var(--g200); margin-bottom:8px; }
+    .gp-overall .seg-earned  { background:var(--blue); }
+    .gp-overall .seg-pending { background:var(--blue-mid); }
+    .gp-legend { display:flex; gap:18px; flex-wrap:wrap; font-size:12px; color:var(--g500); margin-bottom:20px; }
+    .gp-legend .dot { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:5px; vertical-align:middle; }
+    .gp-cols { display:grid; grid-template-columns: 1.6fr 1fr; gap:22px; }
+    @media (max-width:760px){ .gp-cols { grid-template-columns:1fr; } }
+    .gp-cat { display:grid; grid-template-columns: 130px 1fr 60px; gap:10px; align-items:center; padding:9px 0; border-bottom:1px solid var(--g100); }
+    .gp-cat:last-child { border-bottom:none; }
+    .gp-cat-name { font-size:13px; font-weight:500; color:var(--g900); }
+    .gp-bar { height:7px; border-radius:5px; background:var(--g200); overflow:hidden; }
+    .gp-bar > span { display:block; height:100%; border-radius:5px; }
+    .gp-bar.met > span     { background:var(--green); }
+    .gp-bar.partial > span { background:var(--gold); }
+    .gp-bar.not_met > span { background:var(--red); }
+    .gp-cat-val { font-size:12px; color:var(--g500); text-align:right; font-variant-numeric:tabular-nums; }
+    .gp-actions-title { font-size:13px; font-weight:700; color:var(--g900); margin-bottom:10px; }
+    .gp-action {
+      display:flex; align-items:center; gap:10px; padding:11px 12px; border:1px solid var(--g200);
+      border-radius:10px; margin-bottom:8px; font-size:13px; color:var(--g700); background:#fff;
+    }
+    .gp-action.todo { background:var(--amber-light); border-color:#fde68a; color:#78350f; }
+    .gp-action .ga-ic { font-size:15px; }
+    .gp-export {
+      font-size:13px; font-weight:600; padding:8px 14px; border-radius:9px;
+      background:var(--gold-light); border:1px solid #ecd9a0; color:#7a5c0a; cursor:pointer;
+      display:inline-flex; align-items:center; gap:6px;
+    }
+    .gp-export:hover { background:#f5ead0; }
+
     /* ── Math support note ── */
     .math-support-note {
       background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px;
@@ -810,10 +844,7 @@
         <div id="math-support-box" style="display:none;"></div>
         <div class="tabs" id="year-tabs"></div>
         <div id="plan-body"></div>
-        <div class="grad-tracker" id="grad-tracker" style="display:none;">
-          <div class="grad-tracker-title">&#127891; Graduation Requirements Check <span style="font-weight:400;font-size:11px;color:var(--g400)">(based on projected plan)</span></div>
-          <div class="grad-grid" id="grad-grid"></div>
-        </div>
+        <div class="grad-tracker" id="grad-tracker" style="display:none;"></div>
       </div>
     </div>
   </div>
@@ -1568,20 +1599,8 @@
 
     renderYear(activeYear, data[activeYear], true, provisional);
 
-    // Graduation tracker
-    const gtEl = document.getElementById('grad-tracker');
-    if (gradCheck && gradCheck.length) {
-      document.getElementById('grad-grid').innerHTML = gradCheck.map(r => {
-        const icon = r.status === 'met' ? '&#10003;' : r.status === 'partial' ? '&#9888;' : '&#10060;';
-        return `<div class="grad-item ${r.status}">
-          <div class="grad-item-name"><span class="grad-icon">${icon}</span>${esc(r.requirement)}</div>
-          <div class="grad-item-note">${esc(r.note)}</div>
-        </div>`;
-      }).join('');
-      gtEl.style.display = '';
-    } else {
-      gtEl.style.display = 'none';
-    }
+    // Graduation progress page
+    renderGraduation(gradCheck, ta);
 
     const el = document.getElementById('results');
     el.style.display = 'block';
@@ -1675,6 +1694,66 @@
       : '';
 
     el.innerHTML = stats + banner + `<div class="plan-list">${rows}</div>` + yearNote;
+  }
+
+  // ── Graduation progress page ──────────────────────────────────────────────
+  function renderGraduation(gradCheck, ta) {
+    const el = document.getElementById('grad-tracker');
+    if (!gradCheck || !gradCheck.length) { el.style.display = 'none'; return; }
+    el.style.display = '';
+
+    const total = 120;
+    const earned  = ta?.hs_credits_earned ?? 0;
+    const pending = ta?.hs_credits_in_progress ?? 0;
+    const remaining = Math.max(total - earned - pending, 0);
+    const pctEarned  = Math.min(100, earned / total * 100);
+    const pctPending = Math.min(100 - pctEarned, pending / total * 100);
+
+    // Category bars (exclude the Total Credits summary row — shown in the header)
+    const cats = gradCheck.filter(r => r.requirement !== 'Total Credits');
+    const catRows = cats.map(r => {
+      const req = r.required || 1;
+      const pct = Math.min(100, (r.earned / req) * 100);
+      const shown = (typeof r.earned === 'number' && r.earned % 1 === 0) ? r.earned : (r.earned ?? 0);
+      return `<div class="gp-cat">
+        <span class="gp-cat-name">${esc(r.requirement)}</span>
+        <div class="gp-bar ${r.status}"><span style="width:${pct}%"></span></div>
+        <span class="gp-cat-val">${shown} / ${r.required ?? '—'}</span>
+      </div>`;
+    }).join('');
+
+    // Required actions — derived from unmet categories + any provisional note
+    const unmet = cats.filter(r => r.status !== 'met');
+    const actions = unmet.length
+      ? unmet.map(r => `<div class="gp-action todo"><span class="ga-ic">&#9888;</span>
+          <div><strong>${esc(r.requirement)}</strong> — ${esc(r.note)}</div></div>`).join('')
+      : `<div class="gp-action"><span class="ga-ic" style="color:var(--green)">&#10003;</span> All graduation categories are on track.</div>`;
+
+    el.innerHTML = `
+      <div class="gp-head">
+        <div class="gp-title">&#127891; Graduation progress</div>
+        <button class="gp-export" onclick="window.print()">&#128229; Export plan</button>
+      </div>
+      <div class="gp-sub">${earned} of ${total} credits earned${pending?` &nbsp;+&nbsp; ${pending} pending`:''} &nbsp;·&nbsp; ${remaining} remaining</div>
+      <div class="gp-overall">
+        <span class="seg-earned" style="width:${pctEarned}%"></span>
+        <span class="seg-pending" style="width:${pctPending}%"></span>
+      </div>
+      <div class="gp-legend">
+        <span><span class="dot" style="background:var(--blue)"></span>Earned credits</span>
+        <span><span class="dot" style="background:var(--blue-mid)"></span>Pending credits</span>
+        <span><span class="dot" style="background:var(--g200)"></span>Remaining credits</span>
+      </div>
+      <div class="gp-cols">
+        <div>
+          <div class="gp-actions-title">By requirement category</div>
+          ${catRows}
+        </div>
+        <div>
+          <div class="gp-actions-title">${unmet.length?'Required actions':'Status'}</div>
+          ${actions}
+        </div>
+      </div>`;
   }
 
   function levelBadge(level) {
