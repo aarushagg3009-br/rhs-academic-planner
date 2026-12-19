@@ -18,7 +18,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, field_validator
 
 from evaluator import _load, evaluate
-from recommender import build_slate, build_multi_year_plan, TIER_GRADE_TARGET
+from recommender import build_slate, build_multi_year_plan, check_graduation, needs_math_support, TIER_GRADE_TARGET
 
 load_dotenv()
 
@@ -309,12 +309,17 @@ def recommend(profile: StudentProfile) -> dict:
         profile.career_tracks,
         profile.target_tier,
     )
-    return {
+    filtered = {
         year: {
             slot: [c for c in courses if c["eligible"]][:3]
             for slot, courses in slots.items()
         }
         for year, slots in plan.items()
+    }
+    return {
+        "plan": filtered,
+        "graduation_check": check_graduation(_rules, filtered),
+        "math_support_recommended": needs_math_support(tx_dicts),
     }
 
 

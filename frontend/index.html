@@ -299,6 +299,38 @@
     .parse-warn-item .pw-msg { font-weight: 500; margin-bottom: 4px; }
     .parse-warn-item .pw-sug { font-size: 12px; color: #92400e; line-height: 1.5; }
 
+    /* ── Pathway toggle ── */
+    .pathway-toggle { display:flex; gap:6px; margin-bottom:14px; flex-wrap:wrap; }
+    .pathway-btn {
+      padding:6px 14px; border-radius:20px; font-size:12px; font-weight:600;
+      border:1.5px solid var(--g300); background:#fff; color:var(--g600); cursor:pointer;
+      transition:all .15s;
+    }
+    .pathway-btn:hover { border-color:var(--blue); color:var(--blue); }
+    .pathway-btn.active { background:var(--blue); border-color:var(--blue); color:#fff; }
+    .pathway-btn:disabled { opacity:.5; cursor:default; }
+
+    /* ── Graduation tracker ── */
+    .grad-tracker { margin-top:20px; }
+    .grad-tracker-title { font-weight:600; font-size:13px; color:var(--g700); margin-bottom:10px; }
+    .grad-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:8px; }
+    .grad-item {
+      padding:10px 12px; border-radius:8px; border:1px solid var(--g200);
+      background:var(--g50); font-size:12px;
+    }
+    .grad-item.met     { border-color:#6ee7b7; background:#f0fdf4; }
+    .grad-item.partial { border-color:#fde68a; background:#fffbeb; }
+    .grad-item.not_met { border-color:#fecaca; background:#fef2f2; }
+    .grad-item-name { font-weight:600; color:var(--g800); margin-bottom:3px; }
+    .grad-item-note { color:var(--g500); line-height:1.4; }
+    .grad-icon { margin-right:4px; }
+
+    /* ── Math support note ── */
+    .math-support-note {
+      background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px;
+      padding:10px 14px; font-size:12px; color:#1e40af; margin-top:12px; line-height:1.5;
+    }
+
     /* ── Year tabs ── */
     .tabs { display: flex; gap: 8px; margin-bottom: 18px; flex-wrap: wrap; }
     .tab {
@@ -534,8 +566,18 @@
         <div class="card-title">Your Course Plan</div>
       </div>
       <div class="card-body">
+        <div class="pathway-toggle" id="pathway-toggle" style="display:none;">
+          <button class="pathway-btn active" id="pw-balanced"    onclick="switchPathway('balanced')">Balanced</button>
+          <button class="pathway-btn"        id="pw-honors"      onclick="switchPathway('honors')">Honors Track</button>
+          <button class="pathway-btn"        id="pw-accelerated" onclick="switchPathway('accelerated')">AP / Accelerated</button>
+        </div>
+        <div id="math-support-box" style="display:none;"></div>
         <div class="tabs" id="year-tabs"></div>
         <div id="plan-body"></div>
+        <div class="grad-tracker" id="grad-tracker" style="display:none;">
+          <div class="grad-tracker-title">&#127891; Graduation Requirements Check <span style="font-weight:400;font-size:11px;color:var(--g400)">(based on projected plan)</span></div>
+          <div class="grad-grid" id="grad-grid"></div>
+        </div>
       </div>
     </div>
   </div>
@@ -577,9 +619,11 @@
     year_1:'Year 1', year_2:'Year 2 (Projected)',
   };
 
-  let planData   = null;
-  let activeYear = null;
-  let rowCount   = 0;
+  let planData      = null;
+  let allPathways   = {};   // {balanced, honors, accelerated} → plan response
+  let activePathway = 'balanced';
+  let activeYear    = null;
+  let rowCount      = 0;
   let pdfFiles   = []; // {file: File, status: 'pending'|'parsing'|'ok'|'err', msg: string}
 
   // Persistent anonymous ID — stored in localStorage so the same browser always
@@ -908,25 +952,49 @@
     btn.disabled = true;
     btn.innerHTML = '<div class="spin"></div> Generating...';
 
-    const payload = {
+    const basePayload = {
       student_grade: parseInt(document.getElementById('student-grade').value),
-      target_tier:   document.getElementById('target-tier').value,
       career_tracks: getCareerTracks(),
       transcript:    getTranscript(),
     };
 
-    try {
+    const PATHWAY_TIERS = {
+      balanced:    'state_flagship',
+      honors:      'top20_30',
+      accelerated: 'ivy_top10',
+    };
+
+    async function fetchPlan(tier) {
       const res = await fetch(`${API}/recommend`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'ngrok-skip-browser-warning': 'true' },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({ ...basePayload, target_tier: tier }),
       });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
         throw new Error(body.detail || `Server returned ${res.status}`);
       }
-      planData = await res.json();
-      renderResults(planData, txStatus === 'review_required');
+      return res.json();
+    }
+
+    try {
+      // Generate all 3 pathways in parallel
+      const [balanced, honors, accelerated] = await Promise.all([
+        fetchPlan(PATHWAY_TIERS.balanced),
+        fetchPlan(PATHWAY_TIERS.honors),
+        fetchPlan(PATHWAY_TIERS.accelerated),
+      ]);
+
+      allPathways = { balanced, honors, accelerated };
+      activePathway = 'balanced';
+
+      // Use the user's selected tier as the default pathway
+      const selectedTier = document.getElementById('target-tier').value;
+      if (selectedTier === 'ivy_top10' || selectedTier === 'top10') activePathway = 'accelerated';
+      else if (['top20_30','top50_regionals','liberal_arts'].includes(selectedTier)) activePathway = 'honors';
+
+      planData = allPathways[activePathway].plan;
+      renderResults(allPathways[activePathway], txStatus === 'review_required');
     } catch (e) {
       const isConn = e instanceof TypeError && e.message.toLowerCase().includes('fetch');
       showErr(isConn ? 'Cannot reach the API server.' : esc(e.message));
@@ -940,8 +1008,8 @@
     document.getElementById('results').style.display = 'none';
     document.getElementById('feedback-section').style.display = 'none';
     clearErr();
-    planData = null;
-    activeYear = null;
+    planData = null; allPathways = {}; activePathway = 'balanced'; activeYear = null;
+    window._transcriptStatus = 'valid'; window._provisionalPlan = false;
   }
 
   // ── Star rating & feedback ──────────────────────────────────────────────────
@@ -998,16 +1066,62 @@
   function clearErr() { document.getElementById('err-box').innerHTML = ''; }
 
   // ── Render results ─────────────────────────────────────────────────────────
-  function renderResults(data, provisional = false) {
+  function switchPathway(pw) {
+    if (!allPathways[pw]) return;
+    activePathway = pw;
+    planData = allPathways[pw].plan;
+    ['balanced','honors','accelerated'].forEach(p => {
+      document.getElementById('pw-' + p).classList.toggle('active', p === pw);
+    });
+    renderResults(allPathways[pw], window._provisionalPlan);
+  }
+
+  function renderResults(response, provisional = false) {
     window._provisionalPlan = provisional;
+
+    // Handle both old bare-plan responses and new {plan, graduation_check, ...} shape
+    const data        = response.plan ?? response;
+    const gradCheck   = response.graduation_check ?? null;
+    const mathSupport = response.math_support_recommended ?? false;
+
     const years = Object.keys(data);
     activeYear = years[0];
+
+    // Pathway toggle
+    const ptEl = document.getElementById('pathway-toggle');
+    ptEl.style.display = Object.keys(allPathways).length > 1 ? '' : 'none';
+
+    // Math support note
+    const msBox = document.getElementById('math-support-box');
+    msBox.style.display = mathSupport ? '' : 'none';
+    if (mathSupport) {
+      msBox.innerHTML = `<div class="math-support-note">
+        &#128218; <strong>Math Support Recommended:</strong> Your transcript shows a weak math record.
+        Consider requesting <strong>Algebra I Seminar (3025)</strong> alongside Algebra I — speak with your
+        counselor about academic support placement before the school year begins.
+      </div>`;
+    }
 
     document.getElementById('year-tabs').innerHTML = years.map(y =>
       `<button class="tab${y===activeYear?' active':''}" onclick="switchYear('${y}')">${YEAR_LABEL[y]||y}</button>`
     ).join('');
 
     renderYear(activeYear, data[activeYear], true, provisional);
+
+    // Graduation tracker
+    const gtEl = document.getElementById('grad-tracker');
+    if (gradCheck && gradCheck.length) {
+      document.getElementById('grad-grid').innerHTML = gradCheck.map(r => {
+        const icon = r.status === 'met' ? '&#10003;' : r.status === 'partial' ? '&#9888;' : '&#10060;';
+        return `<div class="grad-item ${r.status}">
+          <div class="grad-item-name"><span class="grad-icon">${icon}</span>${esc(r.requirement)}</div>
+          <div class="grad-item-note">${esc(r.note)}</div>
+        </div>`;
+      }).join('');
+      gtEl.style.display = '';
+    } else {
+      gtEl.style.display = 'none';
+    }
 
     const el = document.getElementById('results');
     el.style.display = 'block';
@@ -1025,11 +1139,12 @@
 
   function switchYear(y) {
     activeYear = y;
-    const years = Object.keys(planData);
+    const currentPlan = allPathways[activePathway]?.plan ?? planData;
+    const years = Object.keys(currentPlan);
     document.querySelectorAll('.tab').forEach((t, i) => {
       t.classList.toggle('active', years[i] === y);
     });
-    renderYear(y, planData[y], y === years[0], window._provisionalPlan);
+    renderYear(y, currentPlan[y], y === years[0], window._provisionalPlan);
   }
 
   function renderYear(year, slots, isFirstYear, provisional = false) {
@@ -1054,9 +1169,13 @@
          </div>`
       : '';
 
-    const note = (isFirstYear && suggestedGrade)
-      ? `${provisionalBanner}<div class="year-note">&#127919; <strong>Target grade: ${suggestedGrade}</strong> for each #1 course below, based on your college goal.
-           Future years are projected assuming you took each top course and achieved ${suggestedGrade}.</div>`
+    const noteText = suggestedGrade
+      ? (isFirstYear
+          ? `&#127919; <strong>Target grade: ${suggestedGrade}</strong> for each #1 course below. Future years are projected assuming you achieved ${suggestedGrade} each year.`
+          : `&#127919; <strong>Projected year.</strong> Courses shown assume you achieved ${suggestedGrade} in every prior year. Maintain that grade to stay on this track.`)
+      : '';
+    const note = noteText
+      ? `${provisionalBanner}<div class="year-note">${noteText}</div>`
       : provisionalBanner;
 
     el.innerHTML = note + `<div class="slots">${
@@ -1085,7 +1204,7 @@
   function courseRow(c, rank, maxScore) {
     const pct = Math.round(((c.score||0)/maxScore)*100);
     const gradeBadge = (rank === 1 && c.suggested_grade)
-      ? `<span class="badge-target">&#127919; Target ${c.suggested_grade}</span>`
+      ? `<span class="badge-target">&#127919; ${c.suggested_grade} needed</span>`
       : '';
     const studyHall = c.constraints?.requires_study_hall
       ? `<div class="badge-studyhall">&#9888; Requires a free Study Hall period in your schedule</div>`

@@ -1527,6 +1527,25 @@
       }
     },
     {
+      "course_code": "3025",
+      "name": "Algebra I Seminar",
+      "department": "Mathematics",
+      "level": "CP",
+      "credits": 2.5,
+      "grade_levels": [
+        9,
+        10
+      ],
+      "duration": "full_year",
+      "prerequisites": {
+        "type": "none"
+      },
+      "constraints": {
+        "fulfills": [],
+        "note": "Academic support course. Taken concurrently with Algebra I for students who need additional reinforcement. Recommended by counselor placement."
+      }
+    },
+    {
       "course_code": "3040",
       "name": "CP Geometry",
       "department": "Mathematics",

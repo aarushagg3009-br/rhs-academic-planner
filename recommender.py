@@ -576,6 +576,189 @@ def build_two_year_plan(
     return build_multi_year_plan(rules, transcript, student_grade, career_tracks, target_tier)
 
 
+# ---------------------------------------------------------------------------
+# Graduation requirement tracker
+# ---------------------------------------------------------------------------
+
+_GPA_PTS_REC: dict[str, float] = {
+    "A+": 4.0, "A": 4.0, "A-": 3.7,
+    "B+": 3.3, "B": 3.0, "B-": 2.7,
+    "C+": 2.3, "C": 2.0, "C-": 1.7,
+    "D+": 1.3, "D": 1.0, "D-": 0.7, "F": 0.0,
+}
+
+
+def check_graduation(rules: dict, plan: dict) -> list[dict]:
+    """
+    Compare the projected 4-year plan against the graduation requirements in
+    the rules JSON.  Returns a list of requirement check results, each with:
+        requirement, status ('met'|'partial'|'not_met'), earned, required, note
+    """
+    grad = rules.get("graduation_requirements", {})
+    if not grad:
+        return []
+
+    course_map = {c["course_code"]: c for c in rules.get("courses", [])}
+    course_groups = rules.get("course_groups", {})
+
+    # Collect top eligible course per slot per year
+    top_courses: list[dict] = []
+    for slots in plan.values():
+        for courses in slots.values():
+            eligible = [c for c in courses if c.get("eligible", False)]
+            if eligible:
+                top_courses.append(eligible[0])
+
+    # Aggregate credits by fulfills category and by department
+    credits_by_cat: dict[str, float] = {}
+    credits_by_dept: dict[str, float] = {}
+    codes_planned: set[str] = set()
+
+    for course in top_courses:
+        code = course["course_code"]
+        codes_planned.add(code)
+        cr = float(course.get("credits") or 5.0)
+        cat_course = course_map.get(code, {})
+        dept = cat_course.get("department", "")
+        credits_by_dept[dept] = credits_by_dept.get(dept, 0) + cr
+        for f in cat_course.get("constraints", {}).get("fulfills", []):
+            credits_by_cat[f] = credits_by_cat.get(f, 0) + cr
+
+    def _status(earned: float, required: float) -> str:
+        if earned >= required:
+            return "met"
+        return "partial" if earned > 0 else "not_met"
+
+    results: list[dict] = []
+
+    # English — 20 credits
+    eng_req = float(grad.get("english", {}).get("credits", 20))
+    eng_earned = credits_by_cat.get("english", 0)
+    results.append({
+        "requirement": "English",
+        "status": _status(eng_earned, eng_req),
+        "earned": eng_earned, "required": eng_req,
+        "note": f"{eng_earned:.0f} / {eng_req:.0f} credits projected",
+    })
+
+    # Mathematics — 15 credits min
+    math_req = float(grad.get("math", {}).get("min_credits", 15))
+    math_earned = credits_by_cat.get("math", 0)
+    results.append({
+        "requirement": "Mathematics",
+        "status": _status(math_earned, math_req),
+        "earned": math_earned, "required": math_req,
+        "note": f"{math_earned:.0f} / {math_req:.0f} credits projected",
+    })
+
+    # Science — 15 credits + Biology + Chemistry + Physics
+    sci_req_cr = float(grad.get("science", {}).get("min_credits", 15))
+    sci_earned = credits_by_dept.get("Science", 0)
+    bio_met   = bool(codes_planned & set(course_groups.get("biology", [])))
+    chem_met  = bool(codes_planned & set(course_groups.get("chemistry", [])))
+    phys_met  = bool(codes_planned & set(course_groups.get("any_physics", [])))
+    missing = [s for s, ok in [("Biology", bio_met), ("Chemistry", chem_met), ("Physics", phys_met)] if not ok]
+    sci_ok = sci_earned >= sci_req_cr and not missing
+    results.append({
+        "requirement": "Science",
+        "status": "met" if sci_ok else "partial" if (sci_earned > 0 or bio_met or chem_met) else "not_met",
+        "earned": sci_earned, "required": sci_req_cr,
+        "note": (
+            f"{sci_earned:.0f} / {sci_req_cr:.0f} credits"
+            + (f" — missing: {', '.join(missing)}" if missing else " — Bio ✓ Chem ✓ Physics ✓")
+        ),
+    })
+
+    # Social Studies — 3 required sequences
+    ss_met = {
+        f for f in ("social_studies_global", "social_studies_us_history", "social_studies_gov")
+        if any(f in course_map.get(code, {}).get("constraints", {}).get("fulfills", []) for code in codes_planned)
+    }
+    ss_labels = {"social_studies_global": "Global History", "social_studies_us_history": "U.S. History",
+                 "social_studies_gov": "Gov & Economics"}
+    missing_ss = [ss_labels[f] for f in ss_labels if f not in ss_met]
+    results.append({
+        "requirement": "Social Studies",
+        "status": "met" if len(ss_met) == 3 else "partial" if ss_met else "not_met",
+        "earned": len(ss_met), "required": 3,
+        "note": (
+            "All 3 sequences covered" if not missing_ss
+            else f"Missing: {', '.join(missing_ss)}"
+        ),
+    })
+
+    # World Language — 10 credits (2+ consecutive years)
+    wl_req = float(grad.get("world_language", {}).get("min_credits", 10))
+    wl_earned = credits_by_cat.get("world_language", 0)
+    results.append({
+        "requirement": "World Language",
+        "status": _status(wl_earned, wl_req),
+        "earned": wl_earned, "required": wl_req,
+        "note": f"{wl_earned:.0f} / {wl_req:.0f} credits projected",
+    })
+
+    # Visual / Performing Arts — 5 credits
+    vpa_req = float(grad.get("visual_performing_arts", {}).get("min_credits", 5))
+    vpa_earned = credits_by_cat.get("visual_performing_arts", 0)
+    results.append({
+        "requirement": "Visual / Performing Arts",
+        "status": _status(vpa_earned, vpa_req),
+        "earned": vpa_earned, "required": vpa_req,
+        "note": f"{vpa_earned:.0f} / {vpa_req:.0f} credits projected",
+    })
+
+    # Career Education — 5 credits
+    ce_req = float(grad.get("career_education_21c", {}).get("min_credits", 5))
+    ce_earned = credits_by_cat.get("career_education_21c", 0) + credits_by_cat.get("financial_literacy", 0)
+    results.append({
+        "requirement": "Career Education",
+        "status": _status(ce_earned, ce_req),
+        "earned": ce_earned, "required": ce_req,
+        "note": f"{ce_earned:.0f} / {ce_req:.0f} credits projected",
+    })
+
+    # PE / Health — 3.75 credits/year × 4 = 15
+    pe_per_yr = float(grad.get("pe_health", {}).get("credits_per_year", 3.75))
+    pe_req_total = pe_per_yr * 4
+    pe_earned = credits_by_cat.get("pe_health", 0)
+    results.append({
+        "requirement": "PE / Health",
+        "status": _status(pe_earned, pe_req_total),
+        "earned": pe_earned, "required": pe_req_total,
+        "note": (
+            f"{pe_earned:.0f} / {pe_req_total:.0f} credits projected"
+            + (" — no PE courses in catalog yet" if pe_earned == 0 else "")
+        ),
+    })
+
+    # Total credits
+    total_req = float(grad.get("total_credits", 120))
+    total_earned = sum(float(c.get("credits") or 5.0) for c in top_courses)
+    results.append({
+        "requirement": "Total Credits",
+        "status": _status(total_earned, total_req),
+        "earned": total_earned, "required": total_req,
+        "note": f"{total_earned:.0f} / {total_req:.0f} projected (PE, free periods excluded)",
+    })
+
+    return results
+
+
+def needs_math_support(transcript: list[dict]) -> bool:
+    """
+    Return True when the student's math record suggests they would benefit
+    from Algebra I Seminar support (F or D- in any math-equivalent course).
+    """
+    _MATH_MS_CODES = {"ALGEBRA_I_8", "MS-MTH"}
+    _WEAK = {"F", "D-"}
+    for entry in transcript:
+        code  = str(entry.get("course_code", "")).upper()
+        grade = str(entry.get("grade", "")).upper()
+        if code in _MATH_MS_CODES and grade in _WEAK:
+            return True
+    return False
+
+
 def top_picks(
     slate: dict[str, list[CourseRecommendation]],
     n: int = 3,
