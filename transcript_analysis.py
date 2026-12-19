@@ -89,27 +89,45 @@ def _hs_courses(courses: list[dict]) -> list[dict]:
     return out
 
 
+def is_in_progress(course: dict) -> bool:
+    """True if the course is currently being taken (interim grade, no credit yet)."""
+    return str(course.get("status", "completed")).lower() == "in_progress"
+
+
 def hs_credits(courses: list[dict]) -> dict:
     """
-    Return HS credit totals.
-      attempted — all HS course credits
-      earned    — attempted minus failing (E/F) courses
-    Grade-8 courses are excluded.
+    Return HS credit totals, distinguishing completed from in-progress work.
+      attempted   — all HS course credits (completed + in-progress)
+      earned      — credits from COMPLETED, passing courses only
+      in_progress — credits currently being attempted (not yet earned)
+    A failing grade (E/F) earns no credit. Grade-8 courses are excluded.
     """
     attempted = 0.0
     earned = 0.0
+    in_prog = 0.0
     for c in _hs_courses(courses):
         cr = float(c.get("credits") or 0)
         attempted += cr
+        if is_in_progress(c):
+            in_prog += cr
+            continue  # in-progress credits are not yet earned
         grade = str(c.get("grade", "")).strip().upper()
         if grade not in _FAILING:
             earned += cr
-    return {"attempted": round(attempted, 2), "earned": round(earned, 2)}
+    return {
+        "attempted": round(attempted, 2),
+        "earned": round(earned, 2),
+        "in_progress": round(in_prog, 2),
+    }
 
 
-def rhs_gpa(courses: list[dict]) -> dict:
+def rhs_gpa(courses: list[dict], include_in_progress: bool = False) -> dict:
     """
     Compute RHS weighted and unweighted GPA over HS, GPA-eligible courses.
+
+    By default only COMPLETED courses count (the official-style estimate).
+    With include_in_progress=True, interim grades of in-progress courses are
+    folded in to produce a provisional projection.
 
     Returns dict:
       weighted, unweighted          — rounded to 3 decimals (None if no credits)
@@ -123,6 +141,8 @@ def rhs_gpa(courses: list[dict]) -> dict:
     for c in _hs_courses(courses):
         if _is_pe(c) or _is_pass_fail(c):
             continue
+        if is_in_progress(c) and not include_in_progress:
+            continue  # exclude in-progress from the official estimate
         grade = str(c.get("grade", "")).strip().upper()
         if grade not in _CP_POINTS:
             continue  # unrecognised grade — skip (validated elsewhere)
@@ -166,17 +186,43 @@ def course_level(course: dict) -> str:
     return "CP"
 
 
-def latest_completed_grade(courses: list[dict]) -> int:
-    """Return the highest grade_level present among HS courses (9 if none)."""
-    grades = []
+def _grade_levels(courses: list[dict], completed_only: bool) -> list[int]:
+    out = []
     for c in courses:
+        if completed_only and is_in_progress(c):
+            continue
         try:
             gl = int(c.get("grade_level") or 0)
         except (TypeError, ValueError):
             gl = 0
         if gl >= 9:
-            grades.append(gl)
-    return max(grades, default=8)
+            out.append(gl)
+    return out
+
+
+def latest_completed_grade(courses: list[dict]) -> int:
+    """Highest grade_level among COMPLETED HS courses (8 if none)."""
+    return max(_grade_levels(courses, completed_only=True), default=8)
+
+
+def current_grade_level(courses: list[dict]) -> int:
+    """Highest grade_level including in-progress work — the grade the student
+    is currently finishing (8 if no HS courses)."""
+    return max(_grade_levels(courses, completed_only=False), default=8)
+
+
+def planning_start_grade(courses: list[dict]) -> int:
+    """The grade to plan for next: one above the grade currently in progress /
+    most recently completed, capped at 12."""
+    return min(current_grade_level(courses) + 1, 12)
+
+
+def classify_courses(courses: list[dict]) -> dict:
+    """Group HS courses by status for display: completed / in_progress."""
+    completed, in_prog = [], []
+    for c in _hs_courses(courses):
+        (in_prog if is_in_progress(c) else completed).append(c.get("course_code", ""))
+    return {"completed": completed, "in_progress": in_prog}
 
 
 def remaining_credits(courses: list[dict], total_required: float = 120.0) -> float:

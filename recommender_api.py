@@ -19,7 +19,10 @@ from pydantic import BaseModel, Field, field_validator
 
 from evaluator import _load, evaluate
 from recommender import build_slate, build_multi_year_plan, check_graduation, needs_math_support, TIER_GRADE_TARGET
-from transcript_analysis import rhs_gpa, hs_credits, latest_completed_grade, remaining_credits
+from transcript_analysis import (
+    rhs_gpa, hs_credits, latest_completed_grade, remaining_credits,
+    current_grade_level, planning_start_grade, classify_courses,
+)
 
 load_dotenv()
 
@@ -173,6 +176,10 @@ class TranscriptEntry(BaseModel):
     grade_level: int = Field(..., ge=8, le=12, description="Grade level when the course was taken (8 for middle-school courses)")
     exam_taken: bool = Field(default=False, description="True if the AP exam was taken for this course")
     credits: Optional[float] = Field(default=None, description="Credit value (looked up from catalog when omitted)")
+    status: Literal["completed", "in_progress"] = Field(
+        default="completed",
+        description="'completed' = final grade, earned credit; 'in_progress' = current course, interim grade, credit pending",
+    )
 
     @field_validator("grade")
     @classmethod
@@ -364,6 +371,8 @@ def recommend(profile: StudentProfile) -> dict:
     # GPA/credit analysis can classify PE, levels and credits correctly.
     enriched_tx = [_enrich_for_analysis(e) for e in tx_dicts]
     credits = hs_credits(enriched_tx)
+    status_groups = classify_courses(enriched_tx)
+    has_in_progress = bool(status_groups["in_progress"])
 
     return {
         "plan": filtered,
@@ -371,10 +380,18 @@ def recommend(profile: StudentProfile) -> dict:
         "math_support_recommended": needs_math_support(tx_dicts),
         "transcript_analysis": {
             "latest_completed_grade": latest_completed_grade(enriched_tx),
+            "current_grade_level": current_grade_level(enriched_tx),
+            "planning_start_grade": planning_start_grade(enriched_tx),
             "hs_credits_attempted": credits["attempted"],
             "hs_credits_earned": credits["earned"],
+            "hs_credits_in_progress": credits["in_progress"],
             "remaining_credits_min": remaining_credits(enriched_tx),
+            # Official-style estimate (completed courses only)
             "rhs_gpa": rhs_gpa(enriched_tx),
+            # Provisional projection folding in interim in-progress grades
+            "rhs_gpa_provisional": rhs_gpa(enriched_tx, include_in_progress=True) if has_in_progress else None,
+            "has_in_progress_courses": has_in_progress,
+            "in_progress_courses": status_groups["in_progress"],
         },
     }
 

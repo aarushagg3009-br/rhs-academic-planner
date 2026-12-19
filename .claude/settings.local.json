@@ -2,7 +2,10 @@
   "permissions": {
     "allow": [
       "Bash(python3 -c ' *)",
-      "Bash(unzip -o grade8_transcript_test_set_3.zip -d grade8_test_set_3)"
+      "Bash(unzip -o grade8_transcript_test_set_3.zip -d grade8_test_set_3)",
+      "Bash(git add *)",
+      "Bash(git commit -m ' *)",
+      "Bash(git push *)"
     ]
   }
 }

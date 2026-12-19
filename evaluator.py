@@ -71,6 +71,13 @@ class Transcript:
     def completed_codes(self) -> set[str]:
         return set(self._by_code.keys())
 
+    def in_progress_codes(self) -> set[str]:
+        """Codes the student is currently taking (interim grade, credit pending)."""
+        return {
+            e["course_code"] for e in self._entries
+            if str(e.get("status", "completed")).lower() == "in_progress"
+        }
+
     def best_grade(self, code: str) -> float:
         """Highest GPA earned for a given course code. 0.0 if not taken."""
         entries = self._by_code.get(code, [])
@@ -274,6 +281,20 @@ def _has_concurrent(node: dict) -> bool:
     return False
 
 
+def _prereq_referenced_codes(node: dict, rules: dict) -> set[str]:
+    """All course codes referenced anywhere in a prerequisite tree, expanding
+    named groups to their member codes."""
+    codes: set[str] = set()
+    t = node.get("type", "none")
+    codes.update(node.get("course_codes", []))
+    group = node.get("group")
+    if group:
+        codes.update(rules.get("course_groups", {}).get(group, []))
+    for child in node.get("conditions", []):
+        codes |= _prereq_referenced_codes(child, rules)
+    return codes
+
+
 def _collect_coreqs(node: dict, rules: dict) -> list[str]:
     """Walk prereq tree and return all concurrent-enrollment requirements as strings."""
     result: list[str] = []
@@ -373,14 +394,24 @@ def evaluate(
     prereqs_met, prereq_reasons = _eval_node(prereq_node, tx, rules, student_grade, current_schedule)
     reasons.extend(prereq_reasons)
 
-    # Conditional eligibility: when no schedule context is given, a concurrent
-    # requirement is soft-passed rather than verified. Flag this so callers do
-    # not treat it as fully satisfied.
-    conditional = (
-        prereqs_met
-        and current_schedule is None
-        and _has_concurrent(prereq_node)
+    # Conditional eligibility — the course is eligible, but on an assumption
+    # not yet confirmed:
+    #   (a) a concurrent requirement that can't be checked without a schedule, or
+    #   (b) a prerequisite satisfied by an IN-PROGRESS course (interim grade),
+    #       so eligibility is provisional on finishing that course.
+    in_prog = tx.in_progress_codes()
+    prereq_codes = _prereq_referenced_codes(prereq_node, rules)
+    depends_on_in_progress = prereqs_met and bool(prereq_codes & in_prog)
+    conditional = prereqs_met and (
+        (current_schedule is None and _has_concurrent(prereq_node))
+        or depends_on_in_progress
     )
+    if depends_on_in_progress:
+        pending = sorted(prereq_codes & in_prog)
+        warnings.append(
+            "Provisional: eligibility depends on in-progress course(s) "
+            f"({', '.join(_codes_to_names(pending, rules))}) — confirm after final grades."
+        )
 
     # Corequisites
     corequisites = _collect_coreqs(prereq_node, rules)

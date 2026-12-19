@@ -533,6 +533,7 @@
                 <th>Course Name <span style="font-weight:400;font-style:italic">(optional)</span></th>
                 <th style="width:90px">Grade</th>
                 <th style="width:100px">Grade Lvl</th>
+                <th style="width:120px">Status</th>
                 <th style="width:70px;text-align:center">AP Exam</th>
                 <th></th>
               </tr>
@@ -583,6 +584,7 @@
           <button class="pathway-btn"        id="pw-honors"      onclick="switchPathway('honors')">Honors Track</button>
           <button class="pathway-btn"        id="pw-accelerated" onclick="switchPathway('accelerated')">AP / Accelerated</button>
         </div>
+        <div id="transcript-summary" style="display:none;"></div>
         <div id="math-support-box" style="display:none;"></div>
         <div class="tabs" id="year-tabs"></div>
         <div id="plan-body"></div>
@@ -905,6 +907,12 @@
           ${[8,9,10,11,12].map(g=>`<option value="${g}"${g===(data.grade_level||9)?' selected':''}>${g}th</option>`).join('')}
         </select>
       </td>
+      <td>
+        <select style="width:118px;" title="In-progress courses use an interim grade and their credits are not yet earned">
+          <option value="completed"${(data.status||'completed')==='completed'?' selected':''}>Completed</option>
+          <option value="in_progress"${data.status==='in_progress'?' selected':''}>In progress</option>
+        </select>
+      </td>
       <td style="text-align:center;">
         <input type="checkbox" ${data.exam_taken?'checked':''} style="width:15px;height:15px;accent-color:var(--blue);">
       </td>
@@ -922,7 +930,7 @@
   function showEmptyTx() {
     const tr = document.createElement('tr');
     tr.id = 'tx-empty';
-    tr.innerHTML = '<td colspan="6" class="empty-tx">No courses added yet. Click "Add Course" below.</td>';
+    tr.innerHTML = '<td colspan="7" class="empty-tx">No courses added yet. Click "Add Course" below.</td>';
     document.getElementById('tx-body').appendChild(tr);
   }
 
@@ -934,13 +942,15 @@
   function getTranscript() {
     const rows = document.querySelectorAll('#tx-body tr:not(#tx-empty)');
     return Array.from(rows).map(r => {
+      // inputs order: [code, name, grade(sel), gradeLvl(sel), status(sel), examExam(chk)]
       const inputs = r.querySelectorAll('input,select');
       return {
         course_code: inputs[0].value.trim().toUpperCase(),
         name:        inputs[1].value.trim(),
         grade:       inputs[2].value,
         grade_level: parseInt(inputs[3].value),
-        exam_taken:  inputs[4].checked,
+        status:      inputs[4].value,
+        exam_taken:  inputs[5].checked,
       };
     }).filter(e => e.course_code);
   }
@@ -1022,6 +1032,7 @@
   function reset() {
     document.getElementById('results').style.display = 'none';
     document.getElementById('feedback-section').style.display = 'none';
+    document.getElementById('transcript-summary').style.display = 'none';
     clearErr();
     planData = null; allPathways = {}; activePathway = 'balanced'; activeYear = null;
     window._transcriptStatus = 'valid'; window._provisionalPlan = false;
@@ -1098,6 +1109,34 @@
     const data        = response.plan ?? response;
     const gradCheck   = response.graduation_check ?? null;
     const mathSupport = response.math_support_recommended ?? false;
+    const ta          = response.transcript_analysis ?? null;
+
+    // Transcript summary: GPA, HS credits, and in-progress distinction
+    const tsBox = document.getElementById('transcript-summary');
+    if (ta && (ta.hs_credits_attempted > 0 || ta.has_in_progress_courses)) {
+      const g  = ta.rhs_gpa || {};
+      const gp = ta.rhs_gpa_provisional;
+      const gpaLine = g.weighted != null
+        ? `Weighted GPA <strong>${g.weighted}</strong> · Unweighted <strong>${g.unweighted}</strong> <span style="color:var(--g400)">(completed courses)</span>`
+        : 'GPA not yet available';
+      const provLine = gp && gp.weighted != null
+        ? `<div style="margin-top:4px;color:#92400e;">Provisional with in-progress grades: weighted <strong>${gp.weighted}</strong></div>`
+        : '';
+      const inProgLine = ta.has_in_progress_courses
+        ? `<div style="margin-top:6px;padding-top:6px;border-top:1px solid var(--g200);color:#92400e;">
+             &#9203; <strong>${ta.in_progress_courses.length} course(s) in progress</strong> (${ta.hs_credits_in_progress} credits pending).
+             Grades are interim; credits are not yet earned. Senior-year options that depend on these are marked provisional.
+           </div>`
+        : '';
+      tsBox.innerHTML = `<div class="year-note" style="margin-bottom:14px;">
+        &#128202; <strong>Transcript summary</strong> — ${gpaLine}
+        <div style="margin-top:4px;">HS credits earned <strong>${ta.hs_credits_earned}</strong>${ta.hs_credits_in_progress ? ` · in progress ${ta.hs_credits_in_progress}` : ''} · minimum remaining <strong>${ta.remaining_credits_min}</strong> of 120</div>
+        ${provLine}${inProgLine}
+      </div>`;
+      tsBox.style.display = '';
+    } else {
+      tsBox.style.display = 'none';
+    }
 
     const years = Object.keys(data);
     activeYear = years[0];
