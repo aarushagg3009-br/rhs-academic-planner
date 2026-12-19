@@ -450,6 +450,28 @@
     .md-alt .ar { font-size:12px; color:var(--g500); margin-top:2px; }
     .modal-foot { padding:14px 22px 20px; border-top:1px solid var(--g100); display:flex; justify-content:flex-end; gap:10px; }
 
+    /* ── Customize plan ── */
+    .cz-cols { display:grid; grid-template-columns:1.3fr 1fr; gap:24px; }
+    @media (max-width:640px){ .cz-cols { grid-template-columns:1fr; } }
+    .cz-label { font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:var(--g400); margin-bottom:10px; }
+    .rigor-card {
+      display:flex; gap:12px; align-items:flex-start; padding:13px 14px; border:1.5px solid var(--g200);
+      border-radius:12px; margin-bottom:10px; cursor:pointer; transition:border-color .12s, background .12s;
+    }
+    .rigor-card:hover { border-color:var(--blue-mid); }
+    .rigor-card.selected { border-color:var(--blue); background:var(--blue-light); }
+    .rigor-card .radio { width:18px; height:18px; border-radius:50%; border:2px solid var(--g300); flex-shrink:0; margin-top:1px; }
+    .rigor-card.selected .radio { border-color:var(--blue); background:radial-gradient(circle,var(--blue) 42%,transparent 46%); }
+    .rigor-card .rc-name { font-weight:600; font-size:14px; color:var(--g900); }
+    .rigor-card .rc-desc { font-size:12px; color:var(--g500); margin-top:2px; line-height:1.45; }
+    .cz-field { margin-bottom:18px; }
+    .cz-field label { display:block; font-size:13px; font-weight:600; color:var(--g700); margin-bottom:6px; }
+    .btn-generate {
+      width:100%; justify-content:center; background:var(--gold); border-color:var(--gold-dark); color:#3d2e06;
+      font-weight:700;
+    }
+    .btn-generate:hover { background:var(--gold-dark); color:#fff; }
+
     /* ── Math support note ── */
     .math-support-note {
       background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px;
@@ -843,20 +865,50 @@
     </div>
   </div>
 
-  <!-- ── Step 3: Submit ── -->
-  <div class="card">
+  <!-- ── Step 3: Customize plan ── -->
+  <div class="card" id="anchor-customize">
     <div class="card-head">
       <div class="step-num">3</div>
-      <div class="card-title">Generate Plan</div>
+      <div class="card-title">Customize your plan</div>
     </div>
     <div class="card-body">
-      <div class="btn-row">
-        <button class="btn btn-primary" id="submit-btn" onclick="submit()">
-          Generate Course Plan
-        </button>
-        <button class="btn btn-secondary" onclick="reset()">Reset</button>
+      <p style="font-size:13px;color:var(--g500);margin-bottom:18px;">Set your course rigor, expected workload, and key options, then generate a plan.</p>
+      <div class="cz-cols">
+        <div>
+          <div class="cz-label">Course rigor</div>
+          <div class="rigor-card selected" data-rigor="balanced" onclick="pickRigor('balanced')">
+            <span class="radio"></span>
+            <div><div class="rc-name">Balanced</div><div class="rc-desc">A well-rounded mix of standard and advanced courses.</div></div>
+          </div>
+          <div class="rigor-card" data-rigor="honors" onclick="pickRigor('honors')">
+            <span class="radio"></span>
+            <div><div class="rc-name">Honors</div><div class="rc-desc">A more challenging plan with additional Honors courses.</div></div>
+          </div>
+          <div class="rigor-card" data-rigor="accelerated" onclick="pickRigor('accelerated')">
+            <span class="radio"></span>
+            <div><div class="rc-name">AP / Accelerated</div><div class="rc-desc">The highest rigor, with multiple AP or accelerated courses.</div></div>
+          </div>
+        </div>
+        <div>
+          <div class="cz-field">
+            <label for="workload">Workload preference</label>
+            <select id="workload">
+              <option value="moderate" selected>Moderate (recommended)</option>
+              <option value="light">Lighter — fewer advanced courses</option>
+              <option value="heavy">Heavier — maximize advanced courses</option>
+            </select>
+          </div>
+          <div class="cz-field" id="lang-continue-field">
+            <label>World language</label>
+            <select id="lang-continue">
+              <option value="">No preference</option>
+            </select>
+          </div>
+          <button class="btn btn-generate" id="submit-btn" onclick="submit()">Generate plan &nbsp;&#8594;</button>
+          <button class="btn btn-secondary btn-sm" style="width:100%;justify-content:center;margin-top:10px;" onclick="reset()">Reset</button>
+          <div id="err-box"></div>
+        </div>
       </div>
-      <div id="err-box"></div>
     </div>
   </div>
 
@@ -997,8 +1049,39 @@
   let planData      = null;
   let allPathways   = {};   // {balanced, honors, accelerated} → plan response
   let activePathway = 'balanced';
+  let selectedRigor = 'balanced';   // Customize-card course-rigor choice
   let activeYear    = null;
   let rowCount      = 0;
+
+  // Customize card: course-rigor selection
+  function pickRigor(r) {
+    selectedRigor = r;
+    document.querySelectorAll('.rigor-card').forEach(c =>
+      c.classList.toggle('selected', c.dataset.rigor === r));
+  }
+
+  // Populate the language-continuation dropdown from the transcript's detected
+  // language (if any), so the student can choose to continue or switch.
+  const LANG_NAMES = { spanish:'Spanish', french:'French', latin:'Latin', asl:'American Sign Language' };
+  function refreshLangContinue() {
+    const sel = document.getElementById('lang-continue');
+    if (!sel) return;
+    const fams = new Set();
+    (typeof txState !== 'undefined' ? txState : []).forEach(c => {
+      const code = (c.course_code||'').toUpperCase();
+      if (/^44|SPAN/.test(code)) fams.add('spanish');
+      else if (/^41|^FR_/.test(code)) fams.add('french');
+      else if (/^43|LATIN/.test(code)) fams.add('latin');
+      else if (/^49/.test(code)) fams.add('asl');
+    });
+    let opts = '<option value="">No preference</option>';
+    fams.forEach(f => { opts += `<option value="${f}">Continue ${LANG_NAMES[f]}</option>`; });
+    opts += '<option value="__none__">Start a new language / none</option>';
+    const prev = sel.value;
+    sel.innerHTML = opts;
+    if (prev && [...sel.options].some(o=>o.value===prev)) sel.value = prev;   // keep explicit choice
+    else if (fams.size === 1) sel.value = [...fams][0];   // default to continuing the one language
+  }
   let pdfFiles   = []; // {file: File, status: 'pending'|'parsing'|'ok'|'err', msg: string}
 
   // Persistent anonymous ID — stored in localStorage so the same browser always
@@ -1311,6 +1394,7 @@
     const review = document.getElementById('tx-review');
     const banner = document.getElementById('tx-review-banner');
     const groups = _group();
+    refreshLangContinue();   // keep the Customize language dropdown in sync
 
     if (txState.length === 0) {
       review.innerHTML = '<p class="hint" style="margin:4px 0 0;">No courses yet. Add courses or upload a PDF transcript.</p>';
@@ -1457,7 +1541,10 @@
     btn.disabled = true;
     btn.innerHTML = '<div class="spin"></div> Generating...';
 
-    const prefLangRaw = document.getElementById('pref-language').value;
+    // Language preference comes from the Customize card's continuation dropdown,
+    // falling back to the profile's world-language field.
+    const langContinue = document.getElementById('lang-continue')?.value || '';
+    const prefLangRaw = langContinue || document.getElementById('pref-language').value;
     const basePayload = {
       student_grade: parseInt(document.getElementById('student-grade').value),
       career_tracks: getCareerTracks(),
@@ -1494,12 +1581,8 @@
       ]);
 
       allPathways = { balanced, honors, accelerated };
-      activePathway = 'balanced';
-
-      // Use the user's selected tier as the default pathway
-      const selectedTier = document.getElementById('target-tier').value;
-      if (selectedTier === 'ivy_top10' || selectedTier === 'top10') activePathway = 'accelerated';
-      else if (['top20_30','top50_regionals','liberal_arts'].includes(selectedTier)) activePathway = 'honors';
+      // Default pathway = the course-rigor the student chose on the Customize card
+      activePathway = (['balanced','honors','accelerated'].includes(selectedRigor)) ? selectedRigor : 'balanced';
 
       planData = allPathways[activePathway].plan;
       renderResults(allPathways[activePathway], txStatus === 'review_required');
