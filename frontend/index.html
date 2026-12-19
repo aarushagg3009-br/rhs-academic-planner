@@ -653,6 +653,8 @@
     document.getElementById('parse-err').innerHTML = '';
     document.getElementById('parse-warnings').style.display = 'none';
     document.getElementById('parse-warnings').innerHTML = '';
+    window._transcriptStatus = 'valid';
+    window._provisionalPlan  = false;
   }
 
   function fmtSize(b) {
@@ -691,6 +693,9 @@
     const allCourses = [];
     const allWarnings = [];
     let maxGradeYear = 9;
+    let transcriptStatus = 'valid';   // 'valid' | 'review_required' | 'invalid'
+    let computedGpa = null;
+    let gpaMethod = null;
     document.getElementById('parse-warnings').style.display = 'none';
     document.getElementById('parse-warnings').innerHTML = '';
 
@@ -715,9 +720,20 @@
         const data = await res.json();
         const courses  = Array.isArray(data) ? data : (data.courses  || []);
         const warnings = Array.isArray(data) ? []   : (data.warnings || []);
+        const fileStatus = Array.isArray(data) ? 'valid' : (data.transcript_status || 'valid');
+        const fileGpa    = Array.isArray(data) ? null   : (data.computed_gpa ?? null);
+        const fileGpaM   = Array.isArray(data) ? null   : (data.gpa_method   || null);
 
         allCourses.push(...courses);
         allWarnings.push(...warnings);
+
+        // Escalate status (invalid > review_required > valid)
+        if (fileStatus === 'invalid' || transcriptStatus === 'invalid') {
+          transcriptStatus = 'invalid';
+        } else if (fileStatus === 'review_required') {
+          transcriptStatus = 'review_required';
+        }
+        if (fileGpa !== null) { computedGpa = fileGpa; gpaMethod = fileGpaM; }
 
         const fileMax = Math.max(...courses.map(c => c.grade_level || 9));
         if (fileMax > maxGradeYear) maxGradeYear = fileMax;
@@ -756,11 +772,25 @@
     document.getElementById('student-grade').value = String(Math.min(maxGradeYear + 1, 12));
 
     const parsed = unique.length;
-    const warn = failed.length > 0 ? ` (${failed.length} file(s) failed)` : '';
-    document.getElementById('parse-err').innerHTML =
-      `<div class="alert alert-ok">&#10003;&nbsp; Parsed ${parsed} course${parsed !== 1 ? 's' : ''}${warn}. Review and edit below, then click Generate.</div>`;
+    const failNote = failed.length > 0 ? ` (${failed.length} file(s) failed)` : '';
+    const gpaNote  = computedGpa !== null
+      ? ` &nbsp;·&nbsp; MS GPA: <strong>${computedGpa}</strong>${gpaMethod === 'simple_average' ? ' (simple avg — no credit data)' : ' (credit-weighted)'}`
+      : '';
 
-    // Show warnings panel if any issues were detected
+    // Status badge
+    const STATUS_CFG = {
+      valid:            { cls:'alert-ok',   icon:'&#10003;', label:'Validated' },
+      review_required:  { cls:'alert-warn', icon:'&#9888;',  label:'Review Required' },
+      invalid:          { cls:'alert-err',  icon:'&#10060;', label:'Invalid — fix errors before generating' },
+    };
+    const sc = STATUS_CFG[transcriptStatus] || STATUS_CFG.valid;
+    document.getElementById('parse-err').innerHTML =
+      `<div class="alert ${sc.cls}">${sc.icon}&nbsp; <strong>${sc.label}</strong> — Parsed ${parsed} course${parsed !== 1 ? 's' : ''}${failNote}.${gpaNote}</div>`;
+
+    // Store status so submit() can gate plan generation
+    window._transcriptStatus = transcriptStatus;
+
+    // Show warnings panel
     if (allWarnings.length > 0) {
       const items = allWarnings.map(w => `
         <div class="parse-warn-item">
@@ -770,7 +800,7 @@
       const panel = document.getElementById('parse-warnings');
       panel.innerHTML = `
         <div class="parse-warn-panel">
-          <div class="pw-title">&#9888; ${allWarnings.length} issue${allWarnings.length !== 1 ? 's' : ''} found — please review</div>
+          <div class="pw-title">&#9888; ${allWarnings.length} issue${allWarnings.length !== 1 ? 's' : ''} found — please review before generating</div>
           ${items}
         </div>`;
       panel.style.display = '';
@@ -866,6 +896,14 @@
   // ── Submit ─────────────────────────────────────────────────────────────────
   async function submit() {
     clearErr();
+
+    // Block plan generation if transcript has invalid records
+    const txStatus = window._transcriptStatus || 'valid';
+    if (txStatus === 'invalid') {
+      showErr('The transcript has invalid records (e.g. negative credits or conflicting grades). Fix the issues above before generating a plan.');
+      return;
+    }
+
     const btn = document.getElementById('submit-btn');
     btn.disabled = true;
     btn.innerHTML = '<div class="spin"></div> Generating...';
@@ -888,7 +926,7 @@
         throw new Error(body.detail || `Server returned ${res.status}`);
       }
       planData = await res.json();
-      renderResults(planData);
+      renderResults(planData, txStatus === 'review_required');
     } catch (e) {
       const isConn = e instanceof TypeError && e.message.toLowerCase().includes('fetch');
       showErr(isConn ? 'Cannot reach the API server.' : esc(e.message));
@@ -960,7 +998,8 @@
   function clearErr() { document.getElementById('err-box').innerHTML = ''; }
 
   // ── Render results ─────────────────────────────────────────────────────────
-  function renderResults(data) {
+  function renderResults(data, provisional = false) {
+    window._provisionalPlan = provisional;
     const years = Object.keys(data);
     activeYear = years[0];
 
@@ -968,7 +1007,7 @@
       `<button class="tab${y===activeYear?' active':''}" onclick="switchYear('${y}')">${YEAR_LABEL[y]||y}</button>`
     ).join('');
 
-    renderYear(activeYear, data[activeYear], true);
+    renderYear(activeYear, data[activeYear], true, provisional);
 
     const el = document.getElementById('results');
     el.style.display = 'block';
@@ -990,10 +1029,10 @@
     document.querySelectorAll('.tab').forEach((t, i) => {
       t.classList.toggle('active', years[i] === y);
     });
-    renderYear(y, planData[y], y === years[0]);
+    renderYear(y, planData[y], y === years[0], window._provisionalPlan);
   }
 
-  function renderYear(year, slots, isFirstYear) {
+  function renderYear(year, slots, isFirstYear, provisional = false) {
     const el = document.getElementById('plan-body');
     if (!slots || !Object.keys(slots).length) {
       el.innerHTML = '<p style="color:var(--g400);font-size:14px;">No recommendations returned for this year.</p>';
@@ -1003,16 +1042,22 @@
     const allCourses = Object.values(slots).flat();
     const maxScore   = Math.max(...allCourses.map(c => c.score||0), 1);
 
-    // Find the suggested grade from the first rank-1 course that has one
     const suggestedGrade = allCourses.find(c => c.suggested_grade)?.suggested_grade;
 
     const slotOrder = ['english','math','science','social_studies','world_language','elective_1','elective_2','pe_health'];
     const ordered   = [...slotOrder.filter(s => s in slots), ...Object.keys(slots).filter(s => !slotOrder.includes(s))];
 
-    const note = (isFirstYear && suggestedGrade)
-      ? `<div class="year-note">&#127919; <strong>Target grade: ${suggestedGrade}</strong> for each #1 course below, based on your college goal.
-           Future years are projected assuming you took each top course and achieved ${suggestedGrade}.</div>`
+    const provisionalBanner = provisional
+      ? `<div class="year-note" style="background:#fffbeb;border-color:#fde68a;color:#78350f;">
+           &#9888; <strong>Provisional plan.</strong> Some transcript records were missing or unclear and were excluded.
+           Review the warnings above, correct any issues in the transcript table, and re-generate for a complete plan.
+         </div>`
       : '';
+
+    const note = (isFirstYear && suggestedGrade)
+      ? `${provisionalBanner}<div class="year-note">&#127919; <strong>Target grade: ${suggestedGrade}</strong> for each #1 course below, based on your college goal.
+           Future years are projected assuming you took each top course and achieved ${suggestedGrade}.</div>`
+      : provisionalBanner;
 
     el.innerHTML = note + `<div class="slots">${
       ordered.map(slot => {

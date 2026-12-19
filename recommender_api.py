@@ -352,10 +352,14 @@ _PARSE_PROMPT = (
     "Extract ONLY the courses that are explicitly printed in this document — "
     "do NOT add any course that you do not see on the page.\n\n"
     "Return a JSON array. Each element must have exactly these fields:\n"
-    '  "course_code": the course code exactly as printed (e.g. "120H", "SCI8", "ALGEBRA_I_8"). '
+    '  "course_code": the course code exactly as printed (e.g. "120H", "SCI8"). '
     'If no code column exists or the cell is blank, use an empty string "",\n'
     '  "name": the course name exactly as printed,\n'
-    '  "grade": the final letter grade earned (e.g. "A", "B+", "C-"),\n'
+    '  "grade": the final grade exactly as printed — preserve the original value '
+    '(letter grade such as "A", "B+", "C-", or a number such as "92"). '
+    'If the grade cell is blank or illegible, use an empty string "",\n'
+    '  "credits": the numeric credit value exactly as printed (e.g. 5.0, 2.5). '
+    'Use null if credits are not shown,\n'
     '  "grade_level": the grade year shown in the transcript section header '
     '(e.g. "9th Grade" → 9). Use the printed heading only — never guess from the course name,\n'
     '  "exam_taken": true only if an AP exam score is explicitly shown for this course.\n\n'
@@ -457,9 +461,9 @@ def parse_transcript(body: ParseTranscriptRequest) -> list[dict]:
         all_courses.extend(courses)
 
     # ---------------------------------------------------------------------------
-    # Validation pass — build warnings before deduplication
+    # Validation pass — build warnings and determine transcript status
     # ---------------------------------------------------------------------------
-    _VALID_GRADES = frozenset(
+    _VALID_LETTER_GRADES = frozenset(
         {"A+","A","A-","B+","B","B-","C+","C","C-","D+","D","D-","F"}
     )
     _CATALOG_CODES = {c["course_code"].upper() for c in _rules.get("courses", [])}
@@ -467,22 +471,37 @@ def parse_transcript(body: ParseTranscriptRequest) -> list[dict]:
         "SCI8","ENG8","LA8","SS8","SPAN_8","FR_8","LATIN_8","ALGEBRA_I_8",
         "MS-PE","MS-ART",
     }
+    _GPA_PTS = {
+        "A+":4.0,"A":4.0,"A-":3.7,"B+":3.3,"B":3.0,"B-":2.7,
+        "C+":2.3,"C":2.0,"C-":1.7,"D+":1.3,"D":1.0,"D-":0.7,"F":0.0,
+    }
 
     def _suggest_ms_code(name: str) -> str:
-        """Return a suggested known MS code based on the course name."""
         n = name.lower()
-        if any(w in n for w in ("algebra","pre-algebra","pre algebra","math")):
-            return "ALGEBRA_I_8 (if this is Algebra I) or leave blank if it is Pre-Algebra"
-        if "science" in n:                      return "SCI8"
+        # Pre-Algebra is NOT Algebra I — do not suggest ALGEBRA_I_8
+        if "pre-algebra" in n or "pre algebra" in n:
+            return ""
+        if "algebra i" in n or "algebra 1" in n:
+            return "ALGEBRA_I_8"
+        if "science" in n:              return "SCI8"
         if "english" in n or "language arts" in n: return "ENG8 or LA8"
         if "social studies" in n or "history" in n: return "SS8"
-        if "spanish" in n:                      return "SPAN_8"
-        if "french" in n:                       return "FR_8"
-        if "latin" in n:                        return "LATIN_8"
+        if "spanish" in n:              return "SPAN_8"
+        if "french" in n:               return "FR_8"
+        if "latin" in n:                return "LATIN_8"
         return ""
 
+    # Severity levels: "invalid" blocks plan generation; "review" allows provisional plan
+    _INVALID_TYPES = frozenset({
+        "negative_credits","invalid_credits","duplicate_conflict",
+    })
+    _REVIEW_TYPES = frozenset({
+        "missing_grade","invalid_grade","no_code","unknown_code",
+        "exact_duplicate","f_credits_earned",
+    })
+
     warnings: list[dict] = []
-    seen_codes: dict[str, str] = {}   # code → first grade seen
+    seen_codes: dict[str, str] = {}
     clean: list[dict] = []
 
     for c in all_courses:
@@ -490,86 +509,170 @@ def parse_transcript(body: ParseTranscriptRequest) -> list[dict]:
         code  = str(c.get("course_code","") or "").strip().upper()
         grade = str(c.get("grade","") or "").strip().upper()
 
-        # Missing grade
+        # --- Credit validation ---
+        raw_credits = c.get("credits")
+        credits_ok = True
+        if raw_credits is not None:
+            try:
+                cr = float(raw_credits)
+                if cr < 0:
+                    warnings.append({
+                        "type": "negative_credits",
+                        "message": f"Negative credits ({cr}) for \"{name}\" ({code}).",
+                        "suggestion": (
+                            f"Credits cannot be negative. Check your transcript for the "
+                            f"correct credit value for \"{name}\" and correct it before "
+                            f"generating a plan."
+                        ),
+                    })
+                    credits_ok = False
+            except (TypeError, ValueError):
+                warnings.append({
+                    "type": "invalid_credits",
+                    "message": f"Non-numeric credits \"{raw_credits}\" for \"{name}\" ({code}).",
+                    "suggestion": (
+                        f"Credits must be a number (e.g. 5.0). Check the credit value "
+                        f"for \"{name}\" on your transcript."
+                    ),
+                })
+                credits_ok = False
+
+        if not credits_ok:
+            continue  # exclude course with invalid credits from clean set
+
+        # --- Grade validation ---
         if not grade:
             warnings.append({
                 "type": "missing_grade",
                 "message": f"No grade found for \"{name}\" ({code or 'no code'}).",
                 "suggestion": (
                     f"Find the final grade for \"{name}\" on your transcript and "
-                    f"add this course manually in the table below using code "
-                    f"{code or '(ask your counselor for the code)'}."
+                    f"add this course manually in the table below."
                 ),
             })
             continue
 
-        # Invalid grade
-        if grade not in _VALID_GRADES:
+        if grade not in _VALID_LETTER_GRADES:
             warnings.append({
                 "type": "invalid_grade",
-                "message": f"Unrecognised grade \"{grade}\" for \"{name}\" ({code}).",
+                "message": f"Unrecognised grade \"{grade}\" for \"{name}\" ({code or 'no code'}).",
                 "suggestion": (
-                    f"The grade \"{grade}\" is not a standard letter grade. "
-                    f"Check your transcript for the correct grade and add "
-                    f"\"{name}\" manually with the right value (e.g. A, B+, C-)."
+                    f"\"{grade}\" is not a standard letter grade. "
+                    + (f"If this is a percentage, convert it to a letter grade "
+                       f"(e.g. 90–100 = A, 80–89 = B) and enter it manually."
+                       if grade.replace(".","").isdigit() else
+                       f"Check your transcript and enter a valid letter grade "
+                       f"(A, B+, C-, etc.) manually.")
                 ),
             })
             continue
 
-        # Duplicate with conflicting grade
+        # Failed course earning credits
+        if grade == "F":
+            cr_val = None
+            try:
+                cr_val = float(c.get("credits") or 0)
+            except (TypeError, ValueError):
+                pass
+            if cr_val and cr_val > 0:
+                warnings.append({
+                    "type": "f_credits_earned",
+                    "message": f"Failed course \"{name}\" ({code}) shows {cr_val} credits earned.",
+                    "suggestion": (
+                        f"A failing grade (F) should not earn credit. "
+                        f"Verify with your counselor whether this course was passed "
+                        f"or failed and correct the record."
+                    ),
+                })
+                # Keep the course in transcript (grade F is valid) but flag it
+
+        # --- Duplicate detection ---
         if code and code in seen_codes:
-            if seen_codes[code] != grade:
+            if seen_codes[code] == grade:
+                warnings.append({
+                    "type": "exact_duplicate",
+                    "message": f"Duplicate row for \"{name}\" ({code}) — same grade {grade}. Second row ignored.",
+                    "suggestion": f"Check your transcript; this course appears twice with the same grade. Only one entry will be used.",
+                })
+            else:
                 warnings.append({
                     "type": "duplicate_conflict",
                     "message": (
-                        f"Two entries for \"{code}\" with different grades "
-                        f"({seen_codes[code]} and {grade}). Kept the first ({seen_codes[code]})."
+                        f"Two entries for \"{code}\" ({name}) with conflicting grades "
+                        f"{seen_codes[code]} and {grade}."
                     ),
                     "suggestion": (
-                        f"Check your transcript to confirm the correct final grade for "
-                        f"\"{name}\". Edit the grade in the table below if the kept value "
-                        f"({seen_codes[code]}) is wrong."
+                        f"The transcript shows two different grades for \"{name}\". "
+                        f"This must be resolved before generating a plan — check with "
+                        f"your counselor to confirm the correct final grade."
                     ),
                 })
-            continue   # skip the duplicate regardless
+            continue
 
-        # Unknown course code
-        if code and code not in _CATALOG_CODES and code not in _KNOWN_MS_CODES:
-            suggestion_code = _suggest_ms_code(name)
-            warnings.append({
-                "type": "unknown_code",
-                "message": f"Code \"{code}\" for \"{name}\" is not in the RHS catalog.",
-                "suggestion": (
-                    f"The code \"{code}\" was not recognised. "
-                    + (
-                        f"If this is an 8th-grade course, try changing the code to "
-                        f"{suggestion_code} in the table below."
-                        if suggestion_code else
-                        f"Check the RHS course catalog for the correct code and "
-                        f"update it in the table below."
-                    )
-                ),
-            })
-            # Still include the course — user can fix the code manually
-
-        # No code at all
+        # --- Code validation ---
         if not code:
+            sc = _suggest_ms_code(name)
             warnings.append({
                 "type": "no_code",
                 "message": f"No course code found for \"{name}\".",
                 "suggestion": (
-                    f"The PDF did not print a course code for \"{name}\". "
-                    f"If you know the RHS code, add this course manually in the "
-                    f"table below."
+                    (f"If this is 8th-grade {name.split()[-1] if name else 'course'}, "
+                     f"try using code {sc}."
+                     if sc else
+                     f"Look up the RHS course code for \"{name}\" and add it manually.")
                 ),
             })
-            # Skip codeless entries — can't deduplicate or evaluate them
             continue
 
-        seen_codes[code] = grade
-        clean.append(c)
+        if code not in _CATALOG_CODES and code not in _KNOWN_MS_CODES:
+            sc = _suggest_ms_code(name)
+            warnings.append({
+                "type": "unknown_code",
+                "message": f"Code \"{code}\" for \"{name}\" is not in the RHS catalog.",
+                "suggestion": (
+                    (f"Try changing the code to {sc} in the table below."
+                     if sc else
+                     f"Check the RHS course catalog for the correct code and update it.")
+                ),
+            })
+            # Include course — user can fix code manually
 
-    return {"courses": clean, "warnings": warnings}
+        seen_codes[code] = grade
+        clean.append({**c, "course_code": code, "grade": grade})
+
+    # --- Transcript status ---
+    warning_types = {w["type"] for w in warnings}
+    if warning_types & _INVALID_TYPES:
+        transcript_status = "invalid"
+    elif warning_types & _REVIEW_TYPES:
+        transcript_status = "review_required"
+    else:
+        transcript_status = "valid"
+
+    # --- Credit-weighted GPA (computed from accepted courses) ---
+    gpa_result: Optional[float] = None
+    gpa_method = "none"
+    if clean:
+        weighted_sum = sum(
+            _GPA_PTS.get(c["grade"], 0) * float(c.get("credits") or 0)
+            for c in clean if c.get("credits") is not None
+        )
+        total_credits = sum(float(c.get("credits") or 0) for c in clean if c.get("credits") is not None)
+        if total_credits > 0:
+            gpa_result = round(weighted_sum / total_credits, 2)
+            gpa_method = "credit_weighted"
+        else:
+            pts = [_GPA_PTS.get(c["grade"], 0) for c in clean]
+            gpa_result = round(sum(pts) / len(pts), 2)
+            gpa_method = "simple_average"
+
+    return {
+        "courses": clean,
+        "warnings": warnings,
+        "transcript_status": transcript_status,
+        "computed_gpa": gpa_result,
+        "gpa_method": gpa_method,
+    }
 
 
 # ---------------------------------------------------------------------------
