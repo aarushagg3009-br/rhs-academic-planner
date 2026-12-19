@@ -551,7 +551,38 @@ def parse_transcript(body: ParseTranscriptRequest) -> list[dict]:
         if not credits_ok:
             continue  # exclude course with invalid credits from clean set
 
-        # --- Grade validation ---
+        # Collect all row-level issues independently so a single row with multiple
+        # problems (e.g. missing code AND numeric grade) reports every one.
+        row_blocked = False
+
+        # --- Code validation (runs regardless of grade validity) ---
+        if not code:
+            sc = _suggest_ms_code(name)
+            warnings.append({
+                "type": "no_code",
+                "message": f"No course code found for \"{name}\".",
+                "suggestion": (
+                    (f"If this is 8th-grade {name.split()[-1] if name else 'course'}, "
+                     f"try using code {sc}."
+                     if sc else
+                     f"Look up the RHS course code for \"{name}\" and add it manually.")
+                ),
+            })
+            row_blocked = True
+        elif code not in _CATALOG_CODES and code not in _KNOWN_MS_CODES:
+            sc = _suggest_ms_code(name)
+            warnings.append({
+                "type": "unknown_code",
+                "message": f"Code \"{code}\" for \"{name}\" is not in the RHS catalog.",
+                "suggestion": (
+                    (f"Try changing the code to {sc} in the table below."
+                     if sc else
+                     f"Check the RHS course catalog for the correct code and update it.")
+                ),
+            })
+            # Unknown code is a soft warning — still include the course for manual fix
+
+        # --- Grade validation (runs regardless of code validity) ---
         if not grade:
             warnings.append({
                 "type": "missing_grade",
@@ -561,9 +592,8 @@ def parse_transcript(body: ParseTranscriptRequest) -> list[dict]:
                     f"add this course manually in the table below."
                 ),
             })
-            continue
-
-        if grade not in _VALID_LETTER_GRADES:
+            row_blocked = True
+        elif grade not in _VALID_LETTER_GRADES:
             warnings.append({
                 "type": "invalid_grade",
                 "message": f"Unrecognised grade \"{grade}\" for \"{name}\" ({code or 'no code'}).",
@@ -576,9 +606,12 @@ def parse_transcript(body: ParseTranscriptRequest) -> list[dict]:
                        f"(A, B+, C-, etc.) manually.")
                 ),
             })
+            row_blocked = True
+
+        if row_blocked:
             continue
 
-        # Failed course earning credits
+        # Failed course earning credits (grade is a valid letter grade here)
         if grade == "F":
             cr_val = None
             try:
@@ -595,10 +628,9 @@ def parse_transcript(body: ParseTranscriptRequest) -> list[dict]:
                         f"or failed and correct the record."
                     ),
                 })
-                # Keep the course in transcript (grade F is valid) but flag it
 
         # --- Duplicate detection ---
-        if code and code in seen_codes:
+        if code in seen_codes:
             if seen_codes[code] == grade:
                 warnings.append({
                     "type": "exact_duplicate",
@@ -619,34 +651,6 @@ def parse_transcript(body: ParseTranscriptRequest) -> list[dict]:
                     ),
                 })
             continue
-
-        # --- Code validation ---
-        if not code:
-            sc = _suggest_ms_code(name)
-            warnings.append({
-                "type": "no_code",
-                "message": f"No course code found for \"{name}\".",
-                "suggestion": (
-                    (f"If this is 8th-grade {name.split()[-1] if name else 'course'}, "
-                     f"try using code {sc}."
-                     if sc else
-                     f"Look up the RHS course code for \"{name}\" and add it manually.")
-                ),
-            })
-            continue
-
-        if code not in _CATALOG_CODES and code not in _KNOWN_MS_CODES:
-            sc = _suggest_ms_code(name)
-            warnings.append({
-                "type": "unknown_code",
-                "message": f"Code \"{code}\" for \"{name}\" is not in the RHS catalog.",
-                "suggestion": (
-                    (f"Try changing the code to {sc} in the table below."
-                     if sc else
-                     f"Check the RHS course catalog for the correct code and update it.")
-                ),
-            })
-            # Include course — user can fix code manually
 
         seen_codes[code] = grade
         clean.append({**c, "course_code": code, "grade": grade})

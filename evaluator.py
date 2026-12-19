@@ -110,11 +110,37 @@ def _codes_to_names(codes: list[str], rules: dict) -> list[str]:
     return [code_map.get(code, code) for code in codes]
 
 
+def _enrich_transcript(rules: dict, transcript: list[dict]) -> list[dict]:
+    """
+    Inject synthetic RHS-equivalent entries for MS course codes that have an
+    ms_equivalent* field in the rules JSON (e.g. ALGEBRA_I_8 → 3020,
+    MS-SP8B → 4410).  Idempotent — skips codes already present.
+    """
+    ms_to_equiv: dict[str, str] = {}
+    for course in rules.get("courses", []):
+        rhs = course["course_code"]
+        for field in ("ms_equivalent", "ms_equivalent_alt", "ms_equivalent_alt2"):
+            ms = course.get("constraints", {}).get(field, "")
+            if ms:
+                ms_to_equiv[ms.upper()] = rhs
+
+    existing = {e.get("course_code", "").upper() for e in transcript}
+    enriched = list(transcript)
+    for entry in transcript:
+        ms = entry.get("course_code", "").upper()
+        equiv = ms_to_equiv.get(ms)
+        if equiv and equiv.upper() not in existing:
+            enriched.append({**entry, "course_code": equiv})
+            existing.add(equiv.upper())
+    return enriched
+
+
 def _eval_node(
     node: dict,
     transcript: Transcript,
     rules: dict,
     student_grade: int,
+    current_schedule: list[str] | None = None,
 ) -> tuple[bool, list[str]]:
     """
     Recursively evaluate a single prerequisite node.
@@ -168,7 +194,23 @@ def _eval_node(
         return False, [f"Need {label} or better in any {group_label} course"]
 
     if t in ("concurrent", "concurrent_group"):
-        # Soft requirement — always passes here, collected as corequisite
+        # When a current_schedule is provided, enforce concurrent requirements.
+        # Without a schedule context (None), soft-pass and collect as corequisite.
+        if current_schedule is not None:
+            if t == "concurrent":
+                codes = node.get("course_codes", [])
+                if not any(c in current_schedule for c in codes):
+                    names = _codes_to_names(codes, rules)
+                    return False, [f"Must take {', '.join(names)} concurrently"]
+            else:
+                group = node.get("group", "")
+                group_label = node.get("group_label", group.replace("_", " "))
+                group_codes = set(rules.get("course_groups", {}).get(group, []))
+                # Also count courses already in the transcript (placed/completed)
+                in_schedule = set(current_schedule) & group_codes
+                in_transcript = transcript.completed_codes() & group_codes
+                if not (in_schedule | in_transcript):
+                    return False, [f"Must be enrolled concurrently in {group_label}"]
         return True, []
 
     if t == "cumulative_gpa":
@@ -189,7 +231,7 @@ def _eval_node(
     if t == "all_of":
         all_reasons: list[str] = []
         for child in node.get("conditions", []):
-            ok, reasons = _eval_node(child, transcript, rules, student_grade)
+            ok, reasons = _eval_node(child, transcript, rules, student_grade, current_schedule)
             if not ok:
                 all_reasons.extend(reasons)
         return len(all_reasons) == 0, all_reasons
@@ -197,7 +239,7 @@ def _eval_node(
     if t == "any_of":
         child_reasons: list[str] = []
         for child in node.get("conditions", []):
-            ok, reasons = _eval_node(child, transcript, rules, student_grade)
+            ok, reasons = _eval_node(child, transcript, rules, student_grade, current_schedule)
             if ok:
                 return True, []
             child_reasons.extend(reasons)
@@ -232,6 +274,7 @@ def evaluate(
     transcript: list[dict],
     course_code: str,
     student_grade: int,
+    current_schedule: list[str] | None = None,
 ) -> dict:
     """
     Evaluate whether a student is eligible for *course_code* in *student_grade*.
@@ -257,7 +300,7 @@ def evaluate(
       corequisites     : list[str]  — concurrent enrollment requirements
       constraints      : dict       — scheduling flags
     """
-    tx = Transcript(transcript)
+    tx = Transcript(_enrich_transcript(rules, transcript))
     course_map = {c["course_code"]: c for c in rules.get("courses", [])}
     course = course_map.get(course_code)
 
@@ -293,7 +336,7 @@ def evaluate(
 
     # Prerequisites
     prereq_node = course.get("prerequisites", {"type": "none"})
-    prereqs_met, prereq_reasons = _eval_node(prereq_node, tx, rules, student_grade)
+    prereqs_met, prereq_reasons = _eval_node(prereq_node, tx, rules, student_grade, current_schedule)
     reasons.extend(prereq_reasons)
 
     # Corequisites

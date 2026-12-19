@@ -149,6 +149,19 @@ _LATERAL_FULFILLS: frozenset[str] = frozenset({
     "algebra_1", "geometry", "algebra_2", "precalculus", "calculus", "statistics",
 })
 
+# EXCLUSIVE categories are satisfied by a SINGLE course at any level — once the
+# student has one, no other course in the category should be recommended
+# (even a higher-rigor variant). e.g. after CP Biology, do not recommend
+# Enriched Biology just to increase rigor. Contrast with accumulating categories
+# like visual_performing_arts where multiple same-level courses are allowed.
+_EXCLUSIVE_FULFILLS: frozenset[str] = frozenset({
+    "biology_requirement",
+    "chemistry_requirement",
+    "physics_requirement",
+    "financial_literacy",
+    "algebra_1", "geometry", "algebra_2", "precalculus", "calculus", "statistics",
+})
+
 
 def _fulfilled_categories(rules: dict, completed_codes: set[str]) -> dict[str, int]:
     """
@@ -286,6 +299,16 @@ def _language_family(course_code: str) -> str | None:
     code = course_code.upper()
     digits = "".join(c for c in code if c.isdigit())
     return _LANG_PREFIX.get(digits[:2]) if len(digits) >= 2 else None
+
+
+def _has_concurrent_req(node: dict) -> bool:
+    """Return True if a prerequisite tree contains any concurrent requirement."""
+    t = node.get("type", "none")
+    if t in ("concurrent", "concurrent_group"):
+        return True
+    if t in ("all_of", "any_of"):
+        return any(_has_concurrent_req(child) for child in node.get("conditions", []))
+    return False
 
 
 # ---------------------------------------------------------------------------
@@ -448,12 +471,22 @@ def build_slate(
         if student_grade not in course.get("grade_levels", [9, 10, 11, 12]):
             continue
 
-        # Skip strictly lower-level variants already covered by a completed course
-        # (e.g. CP Biology when Honors Biology is done). Use strict > so same-level
-        # courses in elective categories (Art Studio, Theater, etc.) are not blocked.
+        # Skip courses whose graduation category is already satisfied.
+        #  - Exclusive categories (science requirements, math stages): ANY prior
+        #    completion blocks all other courses in the category, even higher-rigor
+        #    variants (e.g. no Enriched Biology after CP Biology).
+        #  - Accumulating categories (arts, career ed): only strictly lower-level
+        #    variants are blocked, so multiple same-level courses remain available.
         course_fulfills = course.get("constraints", {}).get("fulfills", [])
         course_rank = _LEVEL_RANK.get(course.get("level", "CP"), 1)
-        if any(fulfilled.get(f, 0) > course_rank for f in course_fulfills):
+        blocked = False
+        for f in course_fulfills:
+            if f not in fulfilled:
+                continue
+            if f in _EXCLUSIVE_FULFILLS or fulfilled[f] > course_rank:
+                blocked = True
+                break
+        if blocked:
             continue
 
         eval_result = evaluate(rules, enriched_transcript, code, student_grade)
@@ -497,6 +530,30 @@ def build_slate(
 
     # Sort each slot descending by score
     for slot in results:
+        results[slot].sort(key=lambda r: r.score, reverse=True)
+
+    # --- Second pass: enforce concurrent requirements ---
+    # The "planned schedule" is the top eligible course in each slot this year.
+    # Re-evaluate any course whose prereqs include a concurrent node against it,
+    # so e.g. AP Physics 1 is only eligible when Precalculus-or-higher is in the
+    # same year's math slot.
+    planned_schedule: list[str] = []
+    for slot in SLOTS:
+        for rec in results[slot]:
+            if rec.eligible:
+                planned_schedule.append(rec.course_code)
+                break
+
+    for slot in results:
+        for rec in results[slot]:
+            course = next((c for c in rules.get("courses", []) if c["course_code"] == rec.course_code), None)
+            if not course or not _has_concurrent_req(course.get("prerequisites", {})):
+                continue
+            re_eval = evaluate(rules, enriched_transcript, rec.course_code, student_grade, planned_schedule)
+            if rec.eligible and not re_eval["eligible"]:
+                rec.eligible = False
+                rec.blocking_reasons = re_eval["reasons"]
+                rec.score *= 0.1
         results[slot].sort(key=lambda r: r.score, reverse=True)
 
     # Enforce per-grade AP cap across slots (core slots get priority)
