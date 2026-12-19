@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>RHS Academic Planner</title>
+  <title>Academic Planner</title>
   <link rel="manifest" href="/pwa/manifest.webmanifest" />
   <meta name="theme-color" content="#2563eb" />
   <link rel="icon" type="image/png" sizes="192x192" href="/pwa/icon-192.png" />
@@ -268,6 +268,13 @@
       padding: 2px 8px; border-radius: 10px;
       display: inline-flex; align-items: center; gap: 3px;
     }
+    .badge-conditional {
+      background: #fff7ed; color: #9a3412;
+      border: 1px solid #fed7aa;
+      font-size: 11px; font-weight: 600;
+      padding: 2px 8px; border-radius: 10px;
+      display: inline-flex; align-items: center; gap: 3px;
+    }
     .badge-studyhall {
       background: #fff7ed; color: #c2410c;
       border: 1px solid #fed7aa;
@@ -409,7 +416,7 @@
 <body>
 
 <nav class="nav">
-  <span class="nav-logo">RHS Academic Planner</span>
+  <span class="nav-logo">Academic Planner</span>
   <span class="nav-sep">|</span>
   <span class="nav-sub">Ridge High School &nbsp;·&nbsp; 2026–2027</span>
 </nav>
@@ -622,7 +629,8 @@
 
 <script>
   const API = '';
-  const GRADES = ['A+','A','A-','B+','B','B-','C+','C','C-','D+','D','D-','F'];
+  // E is Ridge's official failing grade; P = pass (pass/fail courses)
+  const GRADES = ['A+','A','A-','B+','B','B-','C+','C','C-','D+','D','D-','E','P'];
   const SLOT_LABEL = {
     english:'English', math:'Mathematics', science:'Science',
     social_studies:'Social Studies', world_language:'World Language',
@@ -893,6 +901,9 @@
     const id = ++rowCount;
     const tr = document.createElement('tr');
     tr.id = `row-${id}`;
+    // Preserve the parsed credit value (not shown as an input) so GPA/credit
+    // totals use the transcript's actual credits, not catalog guesses.
+    if (data.credits != null) tr.dataset.credits = data.credits;
     tr.innerHTML = `
       <td><input type="text" placeholder="e.g. 120C" value="${esc(data.course_code||'')}"
            style="width:88px;" oninput="this.value=this.value.toUpperCase().trim()"></td>
@@ -944,6 +955,7 @@
     return Array.from(rows).map(r => {
       // inputs order: [code, name, grade(sel), gradeLvl(sel), status(sel), examExam(chk)]
       const inputs = r.querySelectorAll('input,select');
+      const credits = r.dataset.credits != null ? parseFloat(r.dataset.credits) : null;
       return {
         course_code: inputs[0].value.trim().toUpperCase(),
         name:        inputs[1].value.trim(),
@@ -951,6 +963,7 @@
         grade_level: parseInt(inputs[3].value),
         status:      inputs[4].value,
         exam_taken:  inputs[5].checked,
+        credits:     Number.isFinite(credits) ? credits : null,
       };
     }).filter(e => e.course_code);
   }
@@ -1260,6 +1273,12 @@
     const gradeBadge = (rank === 1 && c.suggested_grade)
       ? `<span class="badge-target">&#127919; ${c.suggested_grade} needed</span>`
       : '';
+    const condBadge = c.conditional
+      ? `<span class="badge-conditional" title="Depends on finishing an in-progress or concurrent course">&#9203; Conditional</span>`
+      : '';
+    const condNote = c.conditional && Array.isArray(c.warnings)
+      ? (c.warnings.find(w => /provisional|concurrent/i.test(w)) || '')
+      : '';
     const studyHall = c.constraints?.requires_study_hall
       ? `<div class="badge-studyhall">&#9888; Requires a free Study Hall period in your schedule</div>`
       : '';
@@ -1268,8 +1287,9 @@
         <div class="rank rank-${rank}">${rank}</div>
         <div class="course-info">
           <div class="course-name" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            ${esc(c.name||c.course_code)} ${gradeBadge}
+            ${esc(c.name||c.course_code)} ${gradeBadge} ${condBadge}
           </div>
+          ${condNote ? `<div class="reason-text" style="color:#92400e;">${esc(condNote)}</div>` : ''}
           <div class="course-meta">
             <span class="course-code-tag">${esc(c.course_code)}</span>
             ${levelBadge(c.level)}

@@ -1,4 +1,4 @@
-// Service worker for RHS Academic Planner.
+// Service worker for Academic Planner.
 // Caches the app shell so the app opens instantly and shows something offline.
 // API calls (anything that isn't the page or a /pwa/ asset) always go to the network.
 const CACHE = "rhs-planner-v1";

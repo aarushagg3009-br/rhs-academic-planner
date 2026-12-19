@@ -1,6 +1,6 @@
 {
-  "name": "RHS Academic Planner",
-  "short_name": "RHS Planner",
+  "name": "Academic Planner",
+  "short_name": "Academic Planner",
   "description": "Plan your RHS courses and check eligibility.",
   "id": "/",
   "start_url": "/",

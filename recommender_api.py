@@ -543,7 +543,7 @@ def parse_transcript(body: ParseTranscriptRequest) -> dict:
     # Validation pass — build warnings and determine transcript status
     # ---------------------------------------------------------------------------
     _VALID_LETTER_GRADES = frozenset(
-        {"A+","A","A-","B+","B","B-","C+","C","C-","D+","D","D-","F"}
+        {"A+","A","A-","B+","B","B-","C+","C","C-","D+","D","D-","E","F","P"}
     )
     _CATALOG_CODES = {c["course_code"].upper() for c in _rules.get("courses", [])}
     # Build known MS codes from rules (ms_equivalent + ms_equivalent_alt fields) plus static set

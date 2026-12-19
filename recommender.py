@@ -45,6 +45,7 @@ class CourseRecommendation:
     score: float
     reason: str
     eligible: bool
+    conditional: bool = False
     blocking_reasons: list[str] = field(default_factory=list)
     corequisites: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
@@ -61,6 +62,7 @@ class CourseRecommendation:
             "score": round(self.score, 2),
             "reason": self.reason,
             "eligible": self.eligible,
+            "conditional": self.conditional,
             "blocking_reasons": self.blocking_reasons,
             "corequisites": self.corequisites,
             "warnings": self.warnings,
@@ -525,6 +527,7 @@ def build_slate(
             score=score,
             reason=_build_reason(course, career_tracks, eval_result),
             eligible=eval_result["eligible"],
+            conditional=eval_result.get("conditional", False),
             blocking_reasons=eval_result["reasons"],
             corequisites=eval_result["corequisites"],
             warnings=eval_result["warnings"],
@@ -597,12 +600,13 @@ def build_multi_year_plan(
 
     # In-progress courses (currently enrolled, no final grade) are assumed to be
     # completed at their interim grade, or the tier target when blank, so the
-    # next year's eligibility reflects expected completion.
+    # next year's eligibility reflects expected completion. Status stays
+    # "in_progress" so courses that depend on them are flagged CONDITIONAL.
     simulated: list[dict] = []
     for e in transcript:
         if str(e.get("status", "")).lower() == "in_progress":
             projected = e.get("grade") or target_grade
-            simulated.append({**e, "grade": projected, "status": "completed", "_projected": True})
+            simulated.append({**e, "grade": projected})
         else:
             simulated.append(e)
 
