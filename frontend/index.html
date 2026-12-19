@@ -652,17 +652,10 @@
         p.status === 'ok'  ? `<span class="file-status ok">&#10003; Parsed</span>` :
         p.status === 'err' ? `<span class="file-status err" title="${esc(p.msg)}">&#9888; Error</span>` :
         `<span class="file-status" style="color:var(--g400)">Pending</span>`;
-      const gradeOpts = [8,9,10,11,12].map(g =>
-        `<option value="${g}"${(p.gradeYear||9)===g?' selected':''}>${g}th Grade</option>`
-      ).join('');
       return `
         <div class="file-item" id="file-item-${i}">
           <span class="file-icon">&#128196;</span>
           <span class="file-name" title="${esc(p.file.name)}">${esc(p.file.name)}</span>
-          <select onchange="pdfFiles[${i}].gradeYear=parseInt(this.value)"
-                  style="padding:4px 8px;font-size:12px;border:1px solid var(--g200);border-radius:5px;width:auto;">
-            ${gradeOpts}
-          </select>
           <span class="file-size">${fmtSize(p.file.size)}</span>
           ${statusHtml}
           <button class="btn-ghost" onclick="removeFile(${i})" title="Remove" style="padding:2px 6px;font-size:12px;">&#10005;</button>
@@ -684,7 +677,6 @@
       pdfFiles[i].status = 'parsing';
       renderFileList();
 
-      const gradeYear = pdfFiles[i].gradeYear || 9;
       const base64 = await readFileAsBase64(pdfFiles[i].file);
 
       try {
@@ -700,12 +692,10 @@
         }
 
         const courses = await res.json();
-
-        // Override every course's grade_level with what the user specified
-        courses.forEach(c => { c.grade_level = gradeYear; });
         allCourses.push(...courses);
 
-        if (gradeYear > maxGradeYear) maxGradeYear = gradeYear;
+        const fileMax = Math.max(...courses.map(c => c.grade_level || 9));
+        if (fileMax > maxGradeYear) maxGradeYear = fileMax;
         pdfFiles[i].status = 'ok';
 
       } catch (e) {
