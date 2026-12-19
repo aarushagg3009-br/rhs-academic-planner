@@ -2701,7 +2701,8 @@
       "constraints": {
         "fulfills": [
           "world_language"
-        ]
+        ],
+        "ms_equivalent": "LATIN_8"
       }
     },
     {
@@ -2934,7 +2935,8 @@
       "constraints": {
         "fulfills": [
           "world_language"
-        ]
+        ],
+        "ms_equivalent": "SPAN_8"
       }
     },
     {
@@ -3145,7 +3147,8 @@
       "constraints": {
         "fulfills": [
           "world_language"
-        ]
+        ],
+        "ms_equivalent": "FR_8"
       }
     },
     {

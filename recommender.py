@@ -255,15 +255,33 @@ _LANG_PREFIX: dict[str, str] = {
 }
 
 
-_MS_LANG_FAMILY: dict[str, str] = {
-    "SPAN_8": "spanish", "FR_8": "french", "LATIN_8": "latin",
-}
+def _build_ms_lang_maps(rules: dict) -> tuple[dict[str, str], dict[str, str]]:
+    """
+    Derive two lookup maps from the rules JSON by reading ms_equivalent fields
+    on Level I language courses.
+
+    Returns:
+        ms_to_family  — {ms_code: language_family}  e.g. {"SPAN_8": "spanish"}
+        ms_to_level1  — {ms_code: rhs_course_code}  e.g. {"SPAN_8": "4410"}
+    """
+    ms_to_family: dict[str, str] = {}
+    ms_to_level1: dict[str, str] = {}
+    for course in rules.get("courses", []):
+        ms_code = course.get("constraints", {}).get("ms_equivalent", "")
+        if not ms_code:
+            continue
+        rhs_code = course["course_code"]
+        digits = "".join(c for c in rhs_code if c.isdigit())
+        family = _LANG_PREFIX.get(digits[:2]) if len(digits) >= 2 else None
+        if family:
+            ms_to_family[ms_code.upper()] = family
+            ms_to_level1[ms_code.upper()] = rhs_code
+    return ms_to_family, ms_to_level1
+
 
 def _language_family(course_code: str) -> str | None:
     """Return the language family for a world-language course code, or None."""
     code = course_code.upper()
-    if code in _MS_LANG_FAMILY:
-        return _MS_LANG_FAMILY[code]
     digits = "".join(c for c in code if c.isdigit())
     return _LANG_PREFIX.get(digits[:2]) if len(digits) >= 2 else None
 
@@ -396,16 +414,18 @@ def build_slate(
     fulfilled = _fulfilled_categories(rules, completed)
     all_done  = completed | implied
 
-    # Middle-school language codes imply placement out of Level I RHS courses
-    _MS_TO_LEVEL1 = {"SPAN_8": "4410", "FR_8": "4110", "LATIN_8": "4310"}
-    for ms_code, level1 in _MS_TO_LEVEL1.items():
+    # MS language codes imply placement out of the corresponding Level I course.
+    # The mapping is derived from ms_equivalent fields in the rules JSON.
+    ms_to_family, ms_to_level1 = _build_ms_lang_maps(rules)
+    for ms_code, level1 in ms_to_level1.items():
         if ms_code in completed:
             all_done.add(level1)
 
-    # Detect which language families the student has already started
+    # Detect which language families the student has already started.
+    # Include MS language codes via the rules-derived ms_to_family map.
     started_languages: set[str] = set()
     for code in all_done:
-        fam = _language_family(code)
+        fam = ms_to_family.get(code.upper()) or _language_family(code)
         if fam:
             started_languages.add(fam)
 
