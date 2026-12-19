@@ -257,26 +257,25 @@ _LANG_PREFIX: dict[str, str] = {
 
 def _build_ms_lang_maps(rules: dict) -> tuple[dict[str, str], dict[str, str]]:
     """
-    Derive two lookup maps from the rules JSON by reading ms_equivalent fields
-    on Level I language courses.
+    Derive two lookup maps from the rules JSON by reading ms_equivalent fields.
 
     Returns:
-        ms_to_family  — {ms_code: language_family}  e.g. {"SPAN_8": "spanish"}
-        ms_to_level1  — {ms_code: rhs_course_code}  e.g. {"SPAN_8": "4410"}
+        ms_to_family  — {ms_code: language_family}  (world-language courses only)
+        ms_to_equiv   — {ms_code: rhs_course_code}  (all subjects)
     """
     ms_to_family: dict[str, str] = {}
-    ms_to_level1: dict[str, str] = {}
+    ms_to_equiv: dict[str, str] = {}
     for course in rules.get("courses", []):
         ms_code = course.get("constraints", {}).get("ms_equivalent", "")
         if not ms_code:
             continue
         rhs_code = course["course_code"]
+        ms_to_equiv[ms_code.upper()] = rhs_code
         digits = "".join(c for c in rhs_code if c.isdigit())
         family = _LANG_PREFIX.get(digits[:2]) if len(digits) >= 2 else None
         if family:
             ms_to_family[ms_code.upper()] = family
-            ms_to_level1[ms_code.upper()] = rhs_code
-    return ms_to_family, ms_to_level1
+    return ms_to_family, ms_to_equiv
 
 
 def _language_family(course_code: str) -> str | None:
@@ -402,7 +401,20 @@ def build_slate(
     if current_schedule is None:
         current_schedule = []
 
-    tx = Transcript(transcript)
+    # Enrich the transcript with synthetic RHS-equivalent entries for any MS course
+    # codes that have an ms_equivalent in the rules (e.g. ALGEBRA_I_8 → 3020,
+    # SPAN_8 → 4410). This lets the evaluator satisfy prerequisites that reference
+    # the RHS code even when the student only has the MS code in their transcript.
+    ms_to_family, ms_to_equiv = _build_ms_lang_maps(rules)
+    existing_codes = {e.get("course_code", "").upper() for e in transcript}
+    enriched_transcript = list(transcript)
+    for entry in transcript:
+        ms_code = entry.get("course_code", "").upper()
+        equiv = ms_to_equiv.get(ms_code)
+        if equiv and equiv.upper() not in existing_codes:
+            enriched_transcript.append({**entry, "course_code": equiv})
+
+    tx = Transcript(enriched_transcript)
     results: dict[str, list[CourseRecommendation]] = {s: [] for s in SLOTS}
 
     ap_limit = rules.get("scheduling_rules", {}).get("ap_limits_by_grade", {})
@@ -413,13 +425,6 @@ def build_slate(
     implied   = _implicit_completions(rules, completed)
     fulfilled = _fulfilled_categories(rules, completed)
     all_done  = completed | implied
-
-    # MS language codes imply placement out of the corresponding Level I course.
-    # The mapping is derived from ms_equivalent fields in the rules JSON.
-    ms_to_family, ms_to_level1 = _build_ms_lang_maps(rules)
-    for ms_code, level1 in ms_to_level1.items():
-        if ms_code in completed:
-            all_done.add(level1)
 
     # Detect which language families the student has already started.
     # Include MS language codes via the rules-derived ms_to_family map.
@@ -440,14 +445,15 @@ def build_slate(
         if student_grade not in course.get("grade_levels", [9, 10, 11, 12]):
             continue
 
-        # Skip lateral/lower-level variants already covered by a completed course
-        # (e.g. CP Biology when Honors Biology is done — same fulfills category, lower rank)
+        # Skip strictly lower-level variants already covered by a completed course
+        # (e.g. CP Biology when Honors Biology is done). Use strict > so same-level
+        # courses in elective categories (Art Studio, Theater, etc.) are not blocked.
         course_fulfills = course.get("constraints", {}).get("fulfills", [])
         course_rank = _LEVEL_RANK.get(course.get("level", "CP"), 1)
-        if any(fulfilled.get(f, 0) >= course_rank for f in course_fulfills):
+        if any(fulfilled.get(f, 0) > course_rank for f in course_fulfills):
             continue
 
-        eval_result = evaluate(rules, transcript, code, student_grade)
+        eval_result = evaluate(rules, enriched_transcript, code, student_grade)
         slot = _slot_for_course(course)
         score = _score_course(course, career_tracks, target_tier)
 
@@ -458,6 +464,12 @@ def build_slate(
             score += 50
         elif fam and started_languages and fam not in started_languages:
             score -= 20
+
+        # For struggling students (cumulative GPA below B-), downrank above-CP courses
+        # so the recommender doesn't push Enriched/Honors/AP on a C-average student.
+        cum_gpa = tx.cumulative_weighted_gpa()
+        if cum_gpa < 2.7 and course.get("level") in ("Enriched", "Honors", "AP"):
+            score *= 0.5
 
         # Downrank ineligible courses
         if not eval_result["eligible"]:

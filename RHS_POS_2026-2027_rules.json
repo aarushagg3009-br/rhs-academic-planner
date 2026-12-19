@@ -1063,13 +1063,25 @@
       ],
       "duration": "full_year",
       "prerequisites": {
-        "type": "min_grade",
-        "course_codes": [
-          "ENG8",
-          "LA8"
-        ],
-        "min_gpa": 3.7,
-        "label": "A-"
+        "type": "all_of",
+        "conditions": [
+          {
+            "type": "min_grade",
+            "course_codes": [
+              "ENG8"
+            ],
+            "min_gpa": 3.7,
+            "label": "A-"
+          },
+          {
+            "type": "min_grade",
+            "course_codes": [
+              "LA8"
+            ],
+            "min_gpa": 3.7,
+            "label": "A-"
+          }
+        ]
       },
       "constraints": {
         "summer_work": true,
@@ -1510,7 +1522,8 @@
         "fulfills": [
           "math",
           "algebra_1"
-        ]
+        ],
+        "ms_equivalent": "ALGEBRA_I_8"
       }
     },
     {
