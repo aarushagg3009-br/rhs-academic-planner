@@ -882,7 +882,7 @@
   function populateTranscript(courses) {
     // Clear existing rows
     document.getElementById('tx-body').innerHTML =
-      '<tr id="tx-empty"><td colspan="6" class="empty-tx">No courses added yet.</td></tr>';
+      '<tr id="tx-empty"><td colspan="7" class="empty-tx">No courses added yet.</td></tr>';
     rowCount = 0;
     courses.forEach(c => addRow(c));
   }

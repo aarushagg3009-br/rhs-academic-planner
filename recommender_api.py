@@ -172,7 +172,7 @@ _VALID_GRADES = frozenset(
 class TranscriptEntry(BaseModel):
     course_code: str = Field(..., min_length=1, description="RHS course code, e.g. '120C'")
     name: str = Field(default="", description="Course name (optional — used for display only)")
-    grade: str = Field(..., description="Letter grade earned, e.g. 'B+'")
+    grade: str = Field(default="", description="Letter grade earned, e.g. 'B+' (blank for in-progress courses)")
     grade_level: int = Field(..., ge=8, le=12, description="Grade level when the course was taken (8 for middle-school courses)")
     exam_taken: bool = Field(default=False, description="True if the AP exam was taken for this course")
     credits: Optional[float] = Field(default=None, description="Credit value (looked up from catalog when omitted)")
@@ -185,7 +185,8 @@ class TranscriptEntry(BaseModel):
     @classmethod
     def _check_grade(cls, v: str) -> str:
         normalized = v.strip().upper()
-        if normalized not in _VALID_GRADES:
+        # Blank grade is allowed for in-progress courses (no final grade yet).
+        if normalized and normalized not in _VALID_GRADES:
             raise ValueError(
                 f"'{v}' is not a valid letter grade. "
                 f"Accepted values: {', '.join(sorted(_VALID_GRADES))}"
@@ -588,10 +589,21 @@ def parse_transcript(body: ParseTranscriptRequest) -> dict:
     seen_codes: dict[str, str] = {}
     clean: list[dict] = []
 
+    # Determine the latest (highest) grade level present. Courses in that year
+    # with a blank grade are treated as IN-PROGRESS (currently enrolled) rather
+    # than missing-grade errors — the student is mid-year in that grade.
+    def _gl(c):
+        try:
+            return int(c.get("grade_level") or 0)
+        except (TypeError, ValueError):
+            return 0
+    _max_gl = max((_gl(c) for c in all_courses), default=0)
+
     for c in all_courses:
         name  = c.get("name", "") or ""
         code  = str(c.get("course_code","") or "").strip().upper()
         grade = str(c.get("grade","") or "").strip().upper()
+        glevel = _gl(c)
 
         # --- Credit validation ---
         raw_credits = c.get("credits")
@@ -656,7 +668,20 @@ def parse_transcript(body: ParseTranscriptRequest) -> dict:
             # Unknown code is a soft warning — still include the course for manual fix
 
         # --- Grade validation (runs regardless of code validity) ---
-        if not grade:
+        if not grade and glevel == _max_gl and _max_gl >= 9:
+            # Blank grade in the latest HS year → currently in progress, not an error.
+            c["status"] = "in_progress"
+            warnings.append({
+                "type": "in_progress",
+                "message": f"\"{name}\" ({code or 'no code'}) appears to be in progress (no final grade yet).",
+                "suggestion": (
+                    f"Marked as In progress. Its credits are not counted as earned, and "
+                    f"next-year options that depend on it are shown provisionally. Set an "
+                    f"expected grade in the table if you want it factored into eligibility."
+                ),
+            })
+            # not blocked — keep the course as in-progress
+        elif not grade:
             warnings.append({
                 "type": "missing_grade",
                 "message": f"No grade found for \"{name}\" ({code or 'no code'}).",
@@ -737,20 +762,22 @@ def parse_transcript(body: ParseTranscriptRequest) -> dict:
     else:
         transcript_status = "valid"
 
-    # --- Credit-weighted GPA (computed from accepted courses) ---
+    # --- Credit-weighted GPA (computed from accepted COMPLETED courses) ---
+    # In-progress courses have no final grade and are excluded from the GPA.
+    graded = [c for c in clean if c.get("status") != "in_progress" and c.get("grade")]
     gpa_result: Optional[float] = None
     gpa_method = "none"
-    if clean:
+    if graded:
         weighted_sum = sum(
             _GPA_PTS.get(c["grade"], 0) * float(c.get("credits") or 0)
-            for c in clean if c.get("credits") is not None
+            for c in graded if c.get("credits") is not None
         )
-        total_credits = sum(float(c.get("credits") or 0) for c in clean if c.get("credits") is not None)
+        total_credits = sum(float(c.get("credits") or 0) for c in graded if c.get("credits") is not None)
         if total_credits > 0:
             gpa_result = round(weighted_sum / total_credits, 2)
             gpa_method = "credit_weighted"
         else:
-            pts = [_GPA_PTS.get(c["grade"], 0) for c in clean]
+            pts = [_GPA_PTS.get(c["grade"], 0) for c in graded]
             gpa_result = round(sum(pts) / len(pts), 2)
             gpa_method = "simple_average"
 

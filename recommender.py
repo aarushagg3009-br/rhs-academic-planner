@@ -594,7 +594,17 @@ def build_multi_year_plan(
     """
     target_grade = TIER_GRADE_TARGET.get(target_tier, "B+")
     result: dict[str, dict] = {}
-    simulated = list(transcript)
+
+    # In-progress courses (currently enrolled, no final grade) are assumed to be
+    # completed at their interim grade, or the tier target when blank, so the
+    # next year's eligibility reflects expected completion.
+    simulated: list[dict] = []
+    for e in transcript:
+        if str(e.get("status", "")).lower() == "in_progress":
+            projected = e.get("grade") or target_grade
+            simulated.append({**e, "grade": projected, "status": "completed", "_projected": True})
+        else:
+            simulated.append(e)
 
     for grade in range(student_grade, 13):
         slate = build_slate(rules, simulated, grade, career_tracks, target_tier,
