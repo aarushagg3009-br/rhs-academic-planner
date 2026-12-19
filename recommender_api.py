@@ -377,7 +377,7 @@ def recommend(profile: StudentProfile) -> dict:
 
     return {
         "plan": filtered,
-        "graduation_check": check_graduation(_rules, filtered),
+        "graduation_check": check_graduation(_rules, filtered, enriched_tx),
         "math_support_recommended": needs_math_support(tx_dicts),
         "transcript_analysis": {
             "latest_completed_grade": latest_completed_grade(enriched_tx),
