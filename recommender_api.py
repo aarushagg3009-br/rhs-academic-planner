@@ -18,7 +18,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, field_validator
 
 from evaluator import _load, evaluate
-from recommender import build_slate, build_two_year_plan, TIER_GRADE_TARGET
+from recommender import build_slate, build_multi_year_plan, TIER_GRADE_TARGET
 
 load_dotenv()
 
@@ -302,41 +302,20 @@ def recommend(profile: StudentProfile) -> dict:
     """
     tx_dicts = [e.model_dump() for e in profile.transcript]
 
-    target_grade = TIER_GRADE_TARGET.get(profile.target_tier, "B+")
-
-    if profile.student_grade == 12:
-        slate = build_slate(
-            _rules, tx_dicts, 12, profile.career_tracks, profile.target_tier
-        )
-        result: dict[str, list[dict]] = {}
-        for slot, recs in slate.items():
-            eligible = [r for r in recs if r.eligible]
-            annotated = []
-            for r in eligible[:3]:
-                d = r.to_dict()
-                if annotated == []:  # first = rank 1
-                    d["suggested_grade"] = target_grade
-                annotated.append(d)
-            result[slot] = annotated
-        return {"grade_12": result}
-
-    plan = build_two_year_plan(
+    plan = build_multi_year_plan(
         _rules,
         tx_dicts,
         profile.student_grade,
         profile.career_tracks,
         profile.target_tier,
     )
-    # plan already has suggested_grade on rank-1 Year 1 courses from build_two_year_plan.
-    # Filter to eligible only (top 3) for each slot and year.
-    first_year, *rest_years = plan.keys()
-    filtered: dict = {}
-    for year, slots in plan.items():
-        filtered[year] = {
+    return {
+        year: {
             slot: [c for c in courses if c["eligible"]][:3]
             for slot, courses in slots.items()
         }
-    return filtered
+        for year, slots in plan.items()
+    }
 
 
 @app.post("/recommend/full", tags=["planning"])
@@ -348,18 +327,7 @@ def recommend_full(profile: StudentProfile) -> dict:
     """
     tx_dicts = [e.model_dump() for e in profile.transcript]
 
-    if profile.student_grade == 12:
-        slate = build_slate(
-            _rules, tx_dicts, 12, profile.career_tracks, profile.target_tier
-        )
-        return {
-            "grade_12": {
-                slot: [r.to_dict() for r in recs]
-                for slot, recs in slate.items()
-            }
-        }
-
-    return build_two_year_plan(
+    return build_multi_year_plan(
         _rules,
         tx_dicts,
         profile.student_grade,

@@ -466,7 +466,7 @@ def build_slate(
     return results
 
 
-def build_two_year_plan(
+def build_multi_year_plan(
     rules: dict,
     transcript: list[dict],
     student_grade: int,
@@ -474,51 +474,58 @@ def build_two_year_plan(
     target_tier: str,
 ) -> dict:
     """
-    Return recommended slates for *student_grade* AND *student_grade + 1*.
+    Return recommended slates for every grade from *student_grade* through 12.
 
-    Year 1 top courses are annotated with a suggested_grade drawn from
-    TIER_GRADE_TARGET so the student knows what to aim for.
-    Year 2 is simulated by assuming the student took the #1 eligible course
-    per core slot and achieved that suggested grade.
+    Grade N+1 onwards is simulated by assuming the student took the #1 eligible
+    course per slot each year and achieved the tier target grade.
     """
     target_grade = TIER_GRADE_TARGET.get(target_tier, "B+")
-    year1 = build_slate(rules, transcript, student_grade, career_tracks, target_tier)
-
-    # Simulate Year 2 using tier-appropriate grade for ALL slots so
-    # courses taken in Year 1 (including electives) are not repeated.
+    result: dict[str, dict] = {}
     simulated = list(transcript)
-    for slot in SLOTS:
-        eligible = [r for r in year1.get(slot, []) if r.eligible]
-        if eligible:
-            top = eligible[0]
-            simulated.append({
-                "course_code": top.course_code,
-                "name": top.name,
-                "grade": target_grade,
-                "grade_level": student_grade,
-            })
 
-    year2 = build_slate(rules, simulated, student_grade + 1, career_tracks, target_tier)
+    for grade in range(student_grade, 13):
+        slate = build_slate(rules, simulated, grade, career_tracks, target_tier)
 
-    # Annotate the #1 eligible course in each Year 1 slot with suggested_grade
-    year1_dicts: dict[str, list[dict]] = {}
-    for slot, recs in year1.items():
-        eligible = [r for r in recs if r.eligible]
-        annotated: list[dict] = []
-        for i, r in enumerate(recs):
-            d = r.to_dict()
-            if r.eligible and eligible and r is eligible[0]:
-                d["suggested_grade"] = target_grade
-            annotated.append(d)
-        year1_dicts[slot] = annotated
+        # Annotate rank-1 eligible course per slot with suggested_grade
+        year_dicts: dict[str, list[dict]] = {}
+        for slot, recs in slate.items():
+            eligible = [r for r in recs if r.eligible]
+            annotated: list[dict] = []
+            for r in recs:
+                d = r.to_dict()
+                if r.eligible and eligible and r is eligible[0]:
+                    d["suggested_grade"] = target_grade
+                annotated.append(d)
+            year_dicts[slot] = annotated
 
-    return {
-        f"grade_{student_grade}": year1_dicts,
-        f"grade_{student_grade + 1}": {
-            slot: [r.to_dict() for r in recs]
-            for slot, recs in year2.items()
-        },
-    }
+        result[f"grade_{grade}"] = year_dicts
+
+        # Simulate this year's top picks as completed so the next year can
+        # unlock courses that require them as prerequisites.
+        if grade < 12:
+            for slot in SLOTS:
+                eligible = [r for r in slate.get(slot, []) if r.eligible]
+                if eligible:
+                    top = eligible[0]
+                    simulated.append({
+                        "course_code": top.course_code,
+                        "name": top.name,
+                        "grade": target_grade,
+                        "grade_level": grade,
+                    })
+
+    return result
+
+
+def build_two_year_plan(
+    rules: dict,
+    transcript: list[dict],
+    student_grade: int,
+    career_tracks: list[str],
+    target_tier: str,
+) -> dict:
+    """Kept for backward compatibility — delegates to build_multi_year_plan."""
+    return build_multi_year_plan(rules, transcript, student_grade, career_tracks, target_tier)
 
 
 def top_picks(
