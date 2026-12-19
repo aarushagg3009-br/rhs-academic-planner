@@ -144,6 +144,9 @@ _LATERAL_FULFILLS: frozenset[str] = frozenset({
     "career_education_21c",
     "financial_literacy",
     "pe_health",
+    # Math stage tags — block lower-level variants at the same step (e.g. CP Algebra II
+    # after completing Enriched Algebra II).
+    "algebra_1", "geometry", "algebra_2", "precalculus", "calculus", "statistics",
 })
 
 
@@ -252,9 +255,16 @@ _LANG_PREFIX: dict[str, str] = {
 }
 
 
+_MS_LANG_FAMILY: dict[str, str] = {
+    "SPAN_8": "spanish", "FR_8": "french", "LATIN_8": "latin",
+}
+
 def _language_family(course_code: str) -> str | None:
     """Return the language family for a world-language course code, or None."""
-    digits = "".join(c for c in course_code if c.isdigit())
+    code = course_code.upper()
+    if code in _MS_LANG_FAMILY:
+        return _MS_LANG_FAMILY[code]
+    digits = "".join(c for c in code if c.isdigit())
     return _LANG_PREFIX.get(digits[:2]) if len(digits) >= 2 else None
 
 
@@ -385,6 +395,12 @@ def build_slate(
     implied   = _implicit_completions(rules, completed)
     fulfilled = _fulfilled_categories(rules, completed)
     all_done  = completed | implied
+
+    # Middle-school language codes imply placement out of Level I RHS courses
+    _MS_TO_LEVEL1 = {"SPAN_8": "4410", "FR_8": "4110", "LATIN_8": "4310"}
+    for ms_code, level1 in _MS_TO_LEVEL1.items():
+        if ms_code in completed:
+            all_done.add(level1)
 
     # Detect which language families the student has already started
     started_languages: set[str] = set()
