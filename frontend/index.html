@@ -198,7 +198,47 @@
     .file-status.err { color: var(--red); }
     .file-status.prs { color: var(--blue); }
 
-    /* ── Transcript table ── */
+    /* ── Grouped transcript review ── */
+    .yr-group { border:1px solid var(--g200); border-radius:10px; margin-bottom:10px; overflow:hidden; background:#fff; }
+    .yr-head {
+      display:flex; align-items:center; gap:10px; padding:12px 14px; cursor:pointer;
+      background:var(--g50); user-select:none;
+    }
+    .yr-head:hover { background:var(--g100); }
+    .yr-chevron { transition:transform .15s; color:var(--g400); font-size:12px; }
+    .yr-group.open .yr-chevron { transform:rotate(90deg); }
+    .yr-title { font-weight:600; font-size:14px; color:var(--g900); }
+    .yr-count { font-size:12px; color:var(--g400); }
+    .yr-spacer { flex:1; }
+    .yr-badge { font-size:11px; font-weight:600; padding:3px 10px; border-radius:20px; }
+    .yr-badge.completed { background:var(--green-light); color:#166534; }
+    .yr-badge.in_progress { background:var(--amber-light); color:#92400e; }
+    .yr-body { display:none; padding:6px 10px 12px; }
+    .yr-group.open .yr-body { display:block; }
+    .yr-bulk { padding:8px 4px 10px; }
+    .yr-bulk select { font-size:12px; padding:5px 8px; width:auto; }
+
+    .crow {
+      display:grid; grid-template-columns: 1fr 74px 118px 108px 28px; gap:8px; align-items:center;
+      padding:7px 4px; border-bottom:1px solid var(--g100);
+    }
+    .crow:last-child { border-bottom:none; }
+    .crow.unresolved { background:#fffbeb; border-radius:8px; }
+    .crow input[type="text"], .crow select { padding:7px 8px; font-size:13px; width:100%; }
+    .crow .c-name { display:flex; flex-direction:column; gap:2px; }
+    .crow .c-code { font-family:monospace; font-size:10px; color:var(--g400); }
+    .crow .c-flag { color:var(--amber); font-size:11px; }
+    .tx-review-hdr {
+      display:grid; grid-template-columns: 1fr 74px 118px 108px 28px; gap:8px;
+      padding:0 4px 6px; font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:.05em; color:var(--g400);
+    }
+    @media (max-width:640px) {
+      .crow, .tx-review-hdr { grid-template-columns: 1fr 64px; }
+      .crow .c-status, .crow .c-exam, .tx-review-hdr .h-status, .tx-review-hdr .h-exam { grid-column: 1 / -1; }
+      .crow { gap:6px; }
+    }
+
+    /* ── Transcript table (legacy) ── */
     .tx-wrap { overflow-x: auto; margin-bottom: 14px; }
     .tx-table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 560px; }
     .tx-table th {
@@ -671,35 +711,16 @@
         </p>
       </div>
 
-      <!-- Manual panel -->
+      <!-- Manual / review panel — courses grouped by academic year -->
       <div id="panel-manual" style="display:none;">
-        <p class="hint" style="margin-top:0;margin-bottom:14px;">
-          Add every RHS course you have completed. If you are entering 9th grade with no prior RHS courses, leave this empty.
-        </p>
-        <div class="tx-wrap">
-          <table class="tx-table">
-            <thead>
-              <tr>
-                <th style="width:100px">Code</th>
-                <th>Course Name <span style="font-weight:400;font-style:italic">(optional)</span></th>
-                <th style="width:90px">Grade</th>
-                <th style="width:100px">Grade Lvl</th>
-                <th style="width:120px">Status</th>
-                <th style="width:70px;text-align:center">AP Exam</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody id="tx-body">
-              <tr id="tx-empty">
-                <td colspan="6" class="empty-tx">No courses added yet. Click "Add Course" below.</td>
-              </tr>
-            </tbody>
-          </table>
+        <div id="tx-review-banner"></div>
+        <div id="tx-review"></div>
+        <div class="btn-row" style="margin-top:14px;">
+          <button class="btn btn-secondary btn-sm" onclick="addCourse()">+ Add course</button>
+          <a href="#" onclick="switchTab('upload');return false;" style="font-size:12px;color:var(--blue);align-self:center;">&#8592; Upload a PDF instead</a>
         </div>
-        <button class="btn btn-secondary btn-sm" onclick="addRow()">+ Add Course</button>
-        <p style="margin-top:14px;font-size:12px;color:var(--g400);">
-          <a href="#" onclick="switchTab('upload');return false;" style="color:var(--blue);">&#8592; Upload a PDF instead</a>
-        </p>
+        <!-- hidden datalist of catalog course names for the searchable name field -->
+        <datalist id="catalog-names"></datalist>
       </div>
 
     </div>
@@ -864,6 +885,14 @@
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ user_id: userId }),
   }).catch(() => {}); // fire-and-forget, never block the UI
+
+  // Load catalog course names for the searchable name field in the review.
+  let CATALOG = [];
+  fetch(`${API}/courses`).then(r => r.json()).then(list => {
+    CATALOG = list;
+    const dl = document.getElementById('catalog-names');
+    if (dl) dl.innerHTML = list.map(c => `<option value="${esc(c.name)}">${esc(c.course_code)}</option>`).join('');
+  }).catch(() => {});
 
   // ── Tab toggle ─────────────────────────────────────────────────────────────
   function switchTab(t) {
@@ -1034,6 +1063,17 @@
     allCourses.forEach(c => { if (c.course_code) seen.set(c.course_code, c); });
     const unique = Array.from(seen.values());
 
+    // Flag courses whose code the backend couldn't resolve (unknown/missing),
+    // so the grouped review highlights them for correction.
+    const unresolvedCodes = new Set(
+      allWarnings.filter(w => w.type === 'unknown_code' || w.type === 'no_code')
+                 .map(w => (w.message.match(/"([^"]+)"/g) || []).join(' '))
+    );
+    unique.forEach(c => {
+      c.unresolved = !c.course_code ||
+        allWarnings.some(w => (w.type === 'unknown_code') && w.message.includes(`"${c.course_code}"`));
+    });
+
     populateTranscript(unique);
     switchTab('manual');
 
@@ -1090,85 +1130,183 @@
   }
 
   // ── Transcript rows ────────────────────────────────────────────────────────
-  function populateTranscript(courses) {
-    // Clear existing rows
-    document.getElementById('tx-body').innerHTML =
-      '<tr id="tx-empty"><td colspan="7" class="empty-tx">No courses added yet.</td></tr>';
-    rowCount = 0;
-    courses.forEach(c => addRow(c));
-  }
-
-  function addRow(data = {}) {
-    const emptyRow = document.getElementById('tx-empty');
-    if (emptyRow) emptyRow.remove();
-    const id = ++rowCount;
-    const tr = document.createElement('tr');
-    tr.id = `row-${id}`;
-    // Preserve the parsed credit value (not shown as an input) so GPA/credit
-    // totals use the transcript's actual credits, not catalog guesses.
-    if (data.credits != null) tr.dataset.credits = data.credits;
-    tr.innerHTML = `
-      <td><input type="text" placeholder="e.g. 120C" value="${esc(data.course_code||'')}"
-           style="width:88px;" oninput="this.value=this.value.toUpperCase().trim()"></td>
-      <td><input type="text" placeholder="Course name" value="${esc(data.name||'')}" style="min-width:140px;"></td>
-      <td>
-        <select style="width:78px;">
-          ${GRADES.map(g=>`<option value="${g}"${g===(data.grade||'B')?' selected':''}>${g}</option>`).join('')}
-        </select>
-      </td>
-      <td>
-        <select style="width:90px;">
-          ${[8,9,10,11,12].map(g=>`<option value="${g}"${g===(data.grade_level||9)?' selected':''}>${g}th</option>`).join('')}
-        </select>
-      </td>
-      <td>
-        <select style="width:118px;" title="In-progress courses use an interim grade and their credits are not yet earned">
-          <option value="completed"${(data.status||'completed')==='completed'?' selected':''}>Completed</option>
-          <option value="in_progress"${data.status==='in_progress'?' selected':''}>In progress</option>
-        </select>
-      </td>
-      <td style="text-align:center;">
-        <input type="checkbox" ${data.exam_taken?'checked':''} style="width:15px;height:15px;accent-color:var(--blue);">
-      </td>
-      <td><button class="btn-ghost" onclick="removeRow(${id})" title="Remove">&#10005;</button></td>
-    `;
-    document.getElementById('tx-body').appendChild(tr);
-  }
-
-  function removeRow(id) {
-    const row = document.getElementById(`row-${id}`);
-    if (row) row.remove();
-    if (!document.querySelector('#tx-body tr:not(#tx-empty)')) showEmptyTx();
-  }
-
-  function showEmptyTx() {
-    const tr = document.createElement('tr');
-    tr.id = 'tx-empty';
-    tr.innerHTML = '<td colspan="7" class="empty-tx">No courses added yet. Click "Add Course" below.</td>';
-    document.getElementById('tx-body').appendChild(tr);
-  }
+  // ── Transcript state (grouped-by-year review) ──────────────────────────────
+  // Single source of truth; the review UI renders from and writes to it.
+  let txState = [];        // [{ _id, course_code, name, grade, grade_level, status, exam_status, credits, unresolved }]
+  let _txId = 0;
+  const YEAR_RANGES = { 8:'Middle School', 9:'2024–2025', 10:'2025–2026', 11:'2026–2027', 12:'2027–2028' };
+  const EXAM_OPTS = [['none','N/A'], ['taken','Taken'], ['not_taken','Not taken'], ['pending','Pending']];
 
   function esc(s) {
-    return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    return String(s ?? '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   }
 
-  // ── Collect form values ────────────────────────────────────────────────────
+  function _normalizeCourse(c) {
+    const examStatus = c.exam_status || (c.exam_taken ? 'taken' : 'none');
+    return {
+      _id: ++_txId,
+      course_code: (c.course_code || '').toUpperCase().trim(),
+      name: c.name || '',
+      grade: (c.grade || '').toUpperCase(),
+      grade_level: parseInt(c.grade_level) || 9,
+      status: c.status === 'in_progress' ? 'in_progress' : 'completed',
+      exam_status: examStatus,
+      credits: (c.credits != null && c.credits !== '') ? parseFloat(c.credits) : null,
+      unresolved: !!c.unresolved,
+    };
+  }
+
+  function populateTranscript(courses) {
+    txState = courses.map(_normalizeCourse);
+    _openYears = null;   // recompute default-open years for the fresh set
+    renderReview();
+  }
+
+  function addCourse() {
+    // Default a new course to the latest grade level present (or 9)
+    const maxGl = txState.reduce((m,c)=>Math.max(m,c.grade_level), 9);
+    txState.push(_normalizeCourse({ grade:'B', grade_level: maxGl }));
+    renderReview(maxGl);
+  }
+
+  function _group(cb) {
+    // Return years present sorted ascending, mapping grade_level → courses
+    const by = {};
+    txState.forEach(c => (by[c.grade_level] = by[c.grade_level] || []).push(c));
+    return Object.keys(by).map(Number).sort((a,b)=>a-b).map(gl => [gl, by[gl]]);
+  }
+
+  // Which year groups are expanded (default: only the latest/in-progress year)
+  let _openYears = null;
+  function renderReview(forceOpen) {
+    const review = document.getElementById('tx-review');
+    const banner = document.getElementById('tx-review-banner');
+    const groups = _group();
+
+    if (txState.length === 0) {
+      review.innerHTML = '<p class="hint" style="margin:4px 0 0;">No courses yet. Add courses or upload a PDF transcript.</p>';
+      banner.innerHTML = '';
+      return;
+    }
+
+    const maxGl = groups[groups.length-1][0];
+    if (_openYears === null) {
+      // Expand the latest year and any year with in-progress courses by default
+      _openYears = new Set([maxGl]);
+      groups.forEach(([gl, cs]) => { if (cs.some(c=>c.status==='in_progress')) _openYears.add(gl); });
+    }
+    if (forceOpen != null) _openYears.add(forceOpen);
+
+    // Review banner for unresolved course codes
+    const unresolved = txState.filter(c => c.unresolved || !c.course_code).length;
+    banner.innerHTML = unresolved > 0
+      ? `<div class="alert alert-warn" style="margin-bottom:12px;">&#9888;&nbsp; Review ${unresolved} course mapping${unresolved!==1?'s':''} — unrecognised or missing course codes are highlighted below. Resolve them before continuing.</div>`
+      : '';
+
+    review.innerHTML = groups.map(([gl, courses]) => {
+      const open = _openYears.has(gl);
+      const inProg = courses.some(c=>c.status==='in_progress');
+      const badge = inProg
+        ? '<span class="yr-badge in_progress">In progress</span>'
+        : '<span class="yr-badge completed">&#10003; Completed</span>';
+      const rows = courses.map(c => _courseRow(c)).join('');
+      return `
+        <div class="yr-group ${open?'open':''}" id="yr-${gl}">
+          <div class="yr-head" onclick="toggleYear(${gl})">
+            <span class="yr-chevron">&#9654;</span>
+            <span class="yr-title">${gl===8?'Middle School':'Grade '+gl}</span>
+            <span class="yr-count">(${YEAR_RANGES[gl]||''}) · ${courses.length} course${courses.length!==1?'s':''}</span>
+            <span class="yr-spacer"></span>
+            ${gl>=9 ? badge : ''}
+          </div>
+          <div class="yr-body">
+            <div class="yr-bulk">
+              <label style="font-size:12px;color:var(--g500);">Mark all in this year:
+                <select onchange="bulkYearStatus(${gl}, this.value); this.selectedIndex=0;">
+                  <option value="">Choose…</option>
+                  <option value="completed">Completed</option>
+                  <option value="in_progress">In progress</option>
+                </select>
+              </label>
+            </div>
+            <div class="tx-review-hdr">
+              <span>Course</span><span>Grade</span><span class="h-status">Status</span><span class="h-exam">AP exam</span><span></span>
+            </div>
+            ${rows}
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  function _courseRow(c) {
+    const unresolved = c.unresolved || !c.course_code;
+    return `
+      <div class="crow ${unresolved?'unresolved':''}" data-id="${c._id}">
+        <div class="c-name">
+          <input type="text" list="catalog-names" placeholder="Course name" value="${esc(c.name)}"
+                 onchange="updateCourse(${c._id},'name',this.value)">
+          <span class="c-code">${unresolved ? '<span class="c-flag">&#9888; code?</span> ' : ''}<input type="text" value="${esc(c.course_code)}" placeholder="code"
+                 style="width:84px;font-family:monospace;font-size:10px;border:none;background:transparent;padding:0;color:var(--g400);"
+                 onchange="updateCourse(${c._id},'course_code',this.value.toUpperCase().trim())"></span>
+        </div>
+        <select onchange="updateCourse(${c._id},'grade',this.value)">
+          ${GRADES.map(g=>`<option value="${g}"${g===c.grade?' selected':''}>${g}</option>`).join('')}
+          ${!GRADES.includes(c.grade)?`<option value="" selected>—</option>`:''}
+        </select>
+        <select class="c-status" onchange="updateCourse(${c._id},'status',this.value)">
+          <option value="completed"${c.status==='completed'?' selected':''}>Completed</option>
+          <option value="in_progress"${c.status==='in_progress'?' selected':''}>In progress</option>
+        </select>
+        <select class="c-exam" onchange="updateCourse(${c._id},'exam_status',this.value)" title="AP exam status">
+          ${EXAM_OPTS.map(([v,l])=>`<option value="${v}"${v===c.exam_status?' selected':''}>${l}</option>`).join('')}
+        </select>
+        <button class="btn-ghost" onclick="removeCourse(${c._id})" title="Remove">&#10005;</button>
+      </div>`;
+  }
+
+  function toggleYear(gl) {
+    if (_openYears.has(gl)) _openYears.delete(gl); else _openYears.add(gl);
+    document.getElementById('yr-'+gl).classList.toggle('open');
+  }
+
+  function updateCourse(id, field, value) {
+    const c = txState.find(x => x._id === id);
+    if (!c) return;
+    if (field === 'grade_level') value = parseInt(value);
+    c[field] = value;
+    if (field === 'course_code') c.unresolved = false;  // user resolved it
+    // Picking a catalog name auto-fills the course code and clears the flag.
+    if (field === 'name') {
+      const hit = (CATALOG || []).find(x => x.name.toLowerCase() === String(value).toLowerCase());
+      if (hit) { c.course_code = hit.course_code; c.unresolved = false; renderReview(); return; }
+    }
+    if (field === 'status' || field === 'grade_level' || field === 'course_code') renderReview();
+  }
+
+  function bulkYearStatus(gl, status) {
+    if (!status) return;
+    txState.forEach(c => { if (c.grade_level === gl) c.status = status; });
+    renderReview();
+  }
+
+  function removeCourse(id) {
+    txState = txState.filter(c => c._id !== id);
+    renderReview();
+  }
+
+  // ── Collect form values for the API ────────────────────────────────────────
   function getTranscript() {
-    const rows = document.querySelectorAll('#tx-body tr:not(#tx-empty)');
-    return Array.from(rows).map(r => {
-      // inputs order: [code, name, grade(sel), gradeLvl(sel), status(sel), examExam(chk)]
-      const inputs = r.querySelectorAll('input,select');
-      const credits = r.dataset.credits != null ? parseFloat(r.dataset.credits) : null;
-      return {
-        course_code: inputs[0].value.trim().toUpperCase(),
-        name:        inputs[1].value.trim(),
-        grade:       inputs[2].value,
-        grade_level: parseInt(inputs[3].value),
-        status:      inputs[4].value,
-        exam_taken:  inputs[5].checked,
-        credits:     Number.isFinite(credits) ? credits : null,
-      };
-    }).filter(e => e.course_code);
+    return txState
+      .filter(c => c.course_code)
+      .map(c => ({
+        course_code: c.course_code,
+        name: c.name,
+        grade: c.grade,
+        grade_level: c.grade_level,
+        status: c.status,
+        exam_taken: c.exam_status === 'taken',
+        credits: Number.isFinite(c.credits) ? c.credits : null,
+      }));
   }
 
   function getCareerTracks() {
