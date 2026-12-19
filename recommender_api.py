@@ -449,24 +449,127 @@ def parse_transcript(body: ParseTranscriptRequest) -> list[dict]:
         for c in courses:
             printed_code = str(c.get("course_code", "") or "").strip().upper()
             if printed_code:
-                # Code was printed — use it verbatim (may be a MS code like SCI8)
                 c["course_code"] = printed_code
             else:
-                # No code printed — fuzzy-match by course name against the RHS catalog
                 matched = _match_code(c.get("name", ""), _rules)
                 c["course_code"] = matched.upper() if matched else ""
 
         all_courses.extend(courses)
 
-    # Deduplicate by course code, last-write-wins
-    seen: dict[str, dict] = {}
-    for c in all_courses:
-        code = str(c.get("course_code", "")).strip().upper()
-        if code:
-            c["course_code"] = code
-            seen[code] = c
+    # ---------------------------------------------------------------------------
+    # Validation pass — build warnings before deduplication
+    # ---------------------------------------------------------------------------
+    _VALID_GRADES = frozenset(
+        {"A+","A","A-","B+","B","B-","C+","C","C-","D+","D","D-","F"}
+    )
+    _CATALOG_CODES = {c["course_code"].upper() for c in _rules.get("courses", [])}
+    _KNOWN_MS_CODES = {
+        "SCI8","ENG8","LA8","SS8","SPAN_8","FR_8","LATIN_8","ALGEBRA_I_8",
+        "MS-PE","MS-ART",
+    }
 
-    return list(seen.values())
+    def _suggest_ms_code(name: str) -> str:
+        """Return a suggested known MS code based on the course name."""
+        n = name.lower()
+        if any(w in n for w in ("algebra","pre-algebra","pre algebra","math")):
+            return "ALGEBRA_I_8 (if this is Algebra I) or leave blank if it is Pre-Algebra"
+        if "science" in n:                      return "SCI8"
+        if "english" in n or "language arts" in n: return "ENG8 or LA8"
+        if "social studies" in n or "history" in n: return "SS8"
+        if "spanish" in n:                      return "SPAN_8"
+        if "french" in n:                       return "FR_8"
+        if "latin" in n:                        return "LATIN_8"
+        return ""
+
+    warnings: list[dict] = []
+    seen_codes: dict[str, str] = {}   # code → first grade seen
+    clean: list[dict] = []
+
+    for c in all_courses:
+        name  = c.get("name", "") or ""
+        code  = str(c.get("course_code","") or "").strip().upper()
+        grade = str(c.get("grade","") or "").strip().upper()
+
+        # Missing grade
+        if not grade:
+            warnings.append({
+                "type": "missing_grade",
+                "message": f"No grade found for \"{name}\" ({code or 'no code'}).",
+                "suggestion": (
+                    f"Find the final grade for \"{name}\" on your transcript and "
+                    f"add this course manually in the table below using code "
+                    f"{code or '(ask your counselor for the code)'}."
+                ),
+            })
+            continue
+
+        # Invalid grade
+        if grade not in _VALID_GRADES:
+            warnings.append({
+                "type": "invalid_grade",
+                "message": f"Unrecognised grade \"{grade}\" for \"{name}\" ({code}).",
+                "suggestion": (
+                    f"The grade \"{grade}\" is not a standard letter grade. "
+                    f"Check your transcript for the correct grade and add "
+                    f"\"{name}\" manually with the right value (e.g. A, B+, C-)."
+                ),
+            })
+            continue
+
+        # Duplicate with conflicting grade
+        if code and code in seen_codes:
+            if seen_codes[code] != grade:
+                warnings.append({
+                    "type": "duplicate_conflict",
+                    "message": (
+                        f"Two entries for \"{code}\" with different grades "
+                        f"({seen_codes[code]} and {grade}). Kept the first ({seen_codes[code]})."
+                    ),
+                    "suggestion": (
+                        f"Check your transcript to confirm the correct final grade for "
+                        f"\"{name}\". Edit the grade in the table below if the kept value "
+                        f"({seen_codes[code]}) is wrong."
+                    ),
+                })
+            continue   # skip the duplicate regardless
+
+        # Unknown course code
+        if code and code not in _CATALOG_CODES and code not in _KNOWN_MS_CODES:
+            suggestion_code = _suggest_ms_code(name)
+            warnings.append({
+                "type": "unknown_code",
+                "message": f"Code \"{code}\" for \"{name}\" is not in the RHS catalog.",
+                "suggestion": (
+                    f"The code \"{code}\" was not recognised. "
+                    + (
+                        f"If this is an 8th-grade course, try changing the code to "
+                        f"{suggestion_code} in the table below."
+                        if suggestion_code else
+                        f"Check the RHS course catalog for the correct code and "
+                        f"update it in the table below."
+                    )
+                ),
+            })
+            # Still include the course — user can fix the code manually
+
+        # No code at all
+        if not code:
+            warnings.append({
+                "type": "no_code",
+                "message": f"No course code found for \"{name}\".",
+                "suggestion": (
+                    f"The PDF did not print a course code for \"{name}\". "
+                    f"If you know the RHS code, add this course manually in the "
+                    f"table below."
+                ),
+            })
+            # Skip codeless entries — can't deduplicate or evaluate them
+            continue
+
+        seen_codes[code] = grade
+        clean.append(c)
+
+    return {"courses": clean, "warnings": warnings}
 
 
 # ---------------------------------------------------------------------------
