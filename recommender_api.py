@@ -384,6 +384,8 @@ _PARSE_PROMPT = (
     "Extract ONLY the courses that are explicitly printed in this document — "
     "do NOT add any course that you do not see on the page.\n\n"
     "Return a JSON array. Each element must have exactly these fields:\n"
+    '  "course_code": the course code exactly as printed (e.g. "120H", "SCI8", "ALGEBRA_I_8"). '
+    'If no code column exists or the cell is blank, use an empty string "",\n'
     '  "name": the course name exactly as printed,\n'
     '  "grade": the final letter grade earned (e.g. "A", "B+", "C-"),\n'
     '  "grade_level": the grade year shown in the transcript section header '
@@ -473,11 +475,18 @@ def parse_transcript(body: ParseTranscriptRequest) -> list[dict]:
                 detail=f"Could not parse Claude response for '{f.name}': {exc}",
             )
 
-        # Server-side code matching — Claude only extracted names, we resolve codes
+        # Code resolution: trust whatever code Claude read from the document.
+        # Only fall back to fuzzy name-matching when no code was printed at all.
+        _catalog_codes = {c["course_code"].upper() for c in _rules.get("courses", [])}
         for c in courses:
             printed_code = str(c.get("course_code", "") or "").strip().upper()
-            matched = _match_code(c.get("name", ""), _rules)
-            c["course_code"] = matched.upper() if matched else printed_code
+            if printed_code:
+                # Code was printed — use it verbatim (may be a MS code like SCI8)
+                c["course_code"] = printed_code
+            else:
+                # No code printed — fuzzy-match by course name against the RHS catalog
+                matched = _match_code(c.get("name", ""), _rules)
+                c["course_code"] = matched.upper() if matched else ""
 
         all_courses.extend(courses)
 
