@@ -1,0 +1,10 @@
+# name: Grade 9 all-honors (entering grade 10)
+# student_grade: 10
+# target_tier: top20_30
+# career_tracks: computer_science|engineering
+course_code,name,grade,grade_level,status,exam_taken,credits
+120H,Honors Biology,A,9,completed,false,6
+210H,Honors English 9,A-,9,completed,false,5
+304H,Honors Geometry,A,9,completed,false,5
+510H,Honors Global History 2,B+,9,completed,false,5
+442H,Honors Spanish II,A,9,completed,false,5

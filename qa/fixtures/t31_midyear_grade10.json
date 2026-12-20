@@ -1,0 +1,24 @@
+{
+  "name": "T31 midyear — Grade 10 in progress (plan Grade 11-12)",
+  "student_grade": 11,
+  "target_tier": "ivy_top10",
+  "career_tracks": ["computer_science"],
+  "preferred_language": "spanish",
+  "courses": [
+    {"course_code": "210H", "name": "Honors English 9",        "grade": "A-", "grade_level": 9, "credits": 5},
+    {"course_code": "304H", "name": "Honors Geometry",         "grade": "A",  "grade_level": 9, "credits": 5},
+    {"course_code": "120H", "name": "Honors Biology",          "grade": "A-", "grade_level": 9, "credits": 6},
+    {"course_code": "510H", "name": "Honors Global History 2", "grade": "A-", "grade_level": 9, "credits": 5},
+
+    {"course_code": "220H", "name": "Honors English 10",       "grade": "B",  "grade_level": 10, "credits": 5, "status": "in_progress"},
+    {"course_code": "306H", "name": "Honors Algebra II",       "grade": "B-", "grade_level": 10, "credits": 5, "status": "in_progress"},
+    {"course_code": "130H", "name": "Honors Chemistry",        "grade": "B-", "grade_level": 10, "credits": 6, "status": "in_progress"},
+    {"course_code": "250A", "name": "AP Seminar",              "grade": "B",  "grade_level": 10, "credits": 5, "status": "in_progress", "exam_taken": true}
+  ],
+  "expect": {
+    "latest_completed_grade": 9,
+    "planning_start_grade": 11,
+    "hs_credits_earned": 21.0,
+    "hs_credits_in_progress": 21.0
+  }
+}

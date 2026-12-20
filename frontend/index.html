@@ -851,6 +851,22 @@
         <p style="margin-top:14px;font-size:12px;color:var(--g400);text-align:center;">
           No PDF? <a href="#" onclick="switchTab('manual');return false;" style="color:var(--blue);">Enter transcript manually</a>
         </p>
+
+        <!-- QA test mode (shown with ?qa=1) — load a synthetic transcript as JSON/CSV -->
+        <div id="qa-panel" style="display:none;margin-top:18px;border-top:1px dashed var(--g200);padding-top:14px;">
+          <div style="font-size:12px;font-weight:700;color:var(--amber);text-transform:uppercase;letter-spacing:.04em;margin-bottom:8px;">
+            &#128295; QA test mode — no AI parsing
+          </div>
+          <p style="font-size:12px;color:var(--g500);margin-bottom:8px;">Paste a transcript as JSON or CSV, or load a fixture file, to drive regression scenarios directly.</p>
+          <textarea id="qa-input" placeholder='{"student_grade":11,"target_tier":"ivy_top10","courses":[{"course_code":"120H","grade":"A","grade_level":9,"credits":6}]}' style="width:100%;min-height:90px;font-family:monospace;font-size:12px;padding:8px;border:1px solid var(--g300);border-radius:8px;"></textarea>
+          <div class="btn-row" style="margin-top:8px;">
+            <button class="btn btn-secondary btn-sm" onclick="qaLoad(document.getElementById('qa-input').value)">Load transcript</button>
+            <button class="btn btn-primary btn-sm" onclick="qaLoad(document.getElementById('qa-input').value, true)">Load &amp; generate</button>
+            <label class="btn btn-secondary btn-sm" style="cursor:pointer;">Load file&hellip;
+              <input type="file" accept=".json,.csv,.txt" style="display:none" onchange="qaLoadFile(this)">
+            </label>
+          </div>
+        </div>
       </div>
 
       <!-- Manual / review panel — courses grouped by academic year -->
@@ -996,6 +1012,14 @@
   function refreshIcons() { try { window.lucide && window.lucide.createIcons(); } catch(_){} }
   refreshIcons();
 
+  // QA test mode: ?qa=1 reveals the JSON/CSV transcript loader.
+  const QA_MODE = new URLSearchParams(location.search).get('qa') === '1';
+  if (QA_MODE) {
+    window.addEventListener('DOMContentLoaded', () => {
+      const el = document.getElementById('qa-panel'); if (el) el.style.display = '';
+    });
+  }
+
   // Keep the sidebar + bottom-nav highlight in sync with the current section.
   function setActiveNav(dest) {
     document.querySelectorAll('[data-nav]').forEach(b =>
@@ -1046,6 +1070,64 @@
     switchTab('manual');
     document.getElementById('student-grade').value = '10';
   }
+
+  // ── QA test mode ───────────────────────────────────────────────────────────
+  // Load a predefined synthetic transcript from JSON or CSV (no AI/PDF parsing),
+  // so regression scenarios can be driven directly. Also callable from scripts:
+  //   page.evaluate(() => qaLoad(jsonOrCsvText))
+  // JSON: {student_grade, target_tier, career_tracks, preferred_language,
+  //        selections, courses:[...]}. CSV: header row of course fields.
+  function qaLoad(text, autoGenerate) {
+    text = (text || '').trim();
+    let profile = {}, courses = [];
+    if (text[0] === '{' || text[0] === '[') {
+      const data = JSON.parse(text);
+      courses = Array.isArray(data) ? data : (data.courses || []);
+      if (!Array.isArray(data)) profile = data;
+    } else {
+      courses = _qaParseCsv(text);
+    }
+    populateTranscript(courses.map(c => ({
+      course_code: c.course_code, name: c.name, grade: c.grade,
+      grade_level: c.grade_level, status: c.status || 'completed',
+      exam_taken: c.exam_taken === true || String(c.exam_taken).toLowerCase() === 'true',
+      credits: (c.credits != null && c.credits !== '') ? parseFloat(c.credits) : null,
+    })));
+    navTo('transcript'); switchTab('manual');
+    // Apply profile fields when present
+    if (profile.student_grade) document.getElementById('student-grade').value = String(profile.student_grade);
+    else {
+      const maxGl = Math.max(9, ...courses.map(c => parseInt(c.grade_level) || 9));
+      document.getElementById('student-grade').value = String(Math.min(maxGl + 1, 12));
+    }
+    if (profile.target_tier) {
+      const r = {state_flagship:'balanced', top20_30:'honors', ivy_top10:'accelerated'}[profile.target_tier];
+      if (r) pickRigor(r);
+      const tt = document.getElementById('target-tier'); if (tt) tt.value = profile.target_tier;
+    }
+    if (profile.selections) Object.assign(planSelections, profile.selections);   // locked choices
+    if (autoGenerate) submit();
+    return courses.length;
+  }
+
+  function _qaParseCsv(text) {
+    const lines = text.split(/\r?\n/).filter(l => l.trim() && !l.trim().startsWith('#'));
+    if (!lines.length) return [];
+    const hdr = lines[0].split(',').map(h => h.trim());
+    return lines.slice(1).map(line => {
+      const cells = line.split(','); const o = {};
+      hdr.forEach((h, i) => o[h] = (cells[i] || '').trim());
+      return o;
+    }).filter(o => o.course_code);
+  }
+
+  function qaLoadFile(input) {
+    const f = input.files[0]; if (!f) return;
+    const r = new FileReader();
+    r.onload = () => { try { qaLoad(r.result); } catch (e) { alert('QA load failed: ' + e.message); } };
+    r.readAsText(f);
+  }
+
   // E is Ridge's official failing grade; P = pass (pass/fail courses)
   const GRADES = ['A+','A','A-','B+','B','B-','C+','C','C-','D+','D','D-','E','P'];
   const SLOT_LABEL = {

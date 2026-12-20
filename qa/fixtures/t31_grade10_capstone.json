@@ -1,0 +1,46 @@
+{
+  "name": "T31 Grade 10 capstone (Rohan Singh)",
+  "student_grade": 11,
+  "target_tier": "top20_30",
+  "career_tracks": ["computer_science"],
+  "courses": [
+    {"course_code": "SCI8",       "name": "8th Grade Science",             "grade": "A",  "grade_level": 8, "credits": 5},
+    {"course_code": "ENG8",       "name": "8th Grade English",             "grade": "A",  "grade_level": 8, "credits": 5},
+    {"course_code": "LA8",        "name": "Language Arts 8",               "grade": "A",  "grade_level": 8, "credits": 2.5},
+    {"course_code": "MS-ALG-ACC", "name": "Accelerated Algebra I",         "grade": "B-", "grade_level": 8, "credits": 5},
+    {"course_code": "SS8",        "name": "8th Grade Social Studies",      "grade": "A",  "grade_level": 8, "credits": 5},
+    {"course_code": "MS-PE",      "name": "Physical Education 8",          "grade": "A",  "grade_level": 8, "credits": 2.5},
+    {"course_code": "MS-SP8B",    "name": "Spanish 8B",                    "grade": "A-", "grade_level": 8, "credits": 5},
+
+    {"course_code": "210H", "name": "Honors English 9",            "grade": "A-", "grade_level": 9, "credits": 5},
+    {"course_code": "304H", "name": "Honors Geometry",             "grade": "A",  "grade_level": 9, "credits": 5},
+    {"course_code": "120H", "name": "Honors Biology",              "grade": "A-", "grade_level": 9, "credits": 6},
+    {"course_code": "510H", "name": "Honors Global History 2",     "grade": "A-", "grade_level": 9, "credits": 5},
+    {"course_code": "442H", "name": "Honors Spanish II",           "grade": "B+", "grade_level": 9, "credits": 5},
+    {"course_code": "3700", "name": "Intro to Computer Programming","grade": "A", "grade_level": 9, "credits": 5},
+    {"course_code": "PE9-1","name": "Project Adventure",           "grade": "A",  "grade_level": 9, "credits": 1.25},
+    {"course_code": "PE9-2","name": "Intro to Fitness & Wellness", "grade": "A",  "grade_level": 9, "credits": 1.25},
+    {"course_code": "PE9-3","name": "Introduction to Sport",       "grade": "A",  "grade_level": 9, "credits": 1.25},
+    {"course_code": "HLTH9","name": "Health 9",                    "grade": "A",  "grade_level": 9, "credits": 1.25},
+
+    {"course_code": "220H",  "name": "Honors English 10",          "grade": "B",  "grade_level": 10, "credits": 5},
+    {"course_code": "306H",  "name": "Honors Algebra II",          "grade": "B-", "grade_level": 10, "credits": 5},
+    {"course_code": "130H",  "name": "Honors Chemistry",           "grade": "B-", "grade_level": 10, "credits": 6},
+    {"course_code": "540A",  "name": "AP United States History",   "grade": "B",  "grade_level": 10, "credits": 5, "exam_taken": true},
+    {"course_code": "443H",  "name": "Honors Spanish III",         "grade": "B",  "grade_level": 10, "credits": 5},
+    {"course_code": "250A",  "name": "AP Seminar",                 "grade": "B",  "grade_level": 10, "credits": 5, "exam_taken": true},
+    {"course_code": "PE10-1","name": "Sophomore PE MP1",           "grade": "A",  "grade_level": 10, "credits": 1.25},
+    {"course_code": "PE10-2","name": "Driver Education",           "grade": "A",  "grade_level": 10, "credits": 1.25},
+    {"course_code": "PE10-3","name": "Sophomore PE MP3",           "grade": "A",  "grade_level": 10, "credits": 1.25},
+    {"course_code": "HLTH10","name": "Health 10",                  "grade": "A",  "grade_level": 10, "credits": 1.25}
+  ],
+  "expect": {
+    "hs_credits_attempted": 72.0,
+    "hs_credits_earned": 72.0,
+    "rhs_gpa_weighted": 3.968,
+    "rhs_gpa_unweighted": 3.329,
+    "latest_completed_grade": 10,
+    "planning_start_grade": 11,
+    "eligible": { "grade_11": { "english": "230A" } }
+  }
+}
