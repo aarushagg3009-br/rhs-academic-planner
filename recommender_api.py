@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from difflib import get_close_matches
 from pathlib import Path
 from typing import Annotated, Literal, Optional
@@ -357,6 +358,18 @@ def evaluate_course(
 
 _CATALOG_BY_CODE = {c["course_code"].upper(): c for c in _rules.get("courses", [])}
 
+# Supported synthetic PE/Health transcript identifiers (QA-011). These marking-
+# period / year-level records aren't in the catalog but are legitimate, so they
+# are recognized by *validated format only* — never by a "PE"/"HLTH" prefix or a
+# name containing "Health". Accepted: PE9..PE12 with an optional -1..-4 marking
+# period (e.g. PE9-1), HLTH9..HLTH12 (optional), and MS-PE.
+_SYNTHETIC_PE_RE = re.compile(r"^(PE(9|1[0-2])(-[1-4])?|HLTH(9|1[0-2])?|MS-PE)$")
+# A single synthetic PE/Health record cannot exceed one year's worth of credit.
+_MAX_SYNTHETIC_PE_CREDITS = 5.0
+
+def _is_synthetic_pe_health(code: str) -> bool:
+    return bool(_SYNTHETIC_PE_RE.match(str(code or "").strip().upper()))
+
 def _enrich_for_analysis(entry: dict) -> dict:
     """Fill credits / department / level / grading from the catalog when absent."""
     code = str(entry.get("course_code", "")).upper()
@@ -402,13 +415,6 @@ def recommend(profile: StudentProfile) -> dict:
         except (TypeError, ValueError):
             return 0
 
-    def _is_pe_health(code: str, name: str) -> bool:
-        c, n = code.upper(), (name or "").lower()
-        return (
-            c.startswith("PE") or c.startswith("HLTH") or c == "MS-PE"
-            or "physical education" in n or "health" in n
-        )
-
     _seen: dict[tuple[str, int], tuple] = {}
     tx_dicts: list[dict] = []
     for e in raw_tx:
@@ -417,8 +423,12 @@ def recommend(profile: StudentProfile) -> dict:
         glevel = _glevel(e)
         status = str(e.get("status", "completed")).strip().lower()
         label = code or str(e.get("name", "") or "course")
+        in_catalog = code in _CATALOG_BY_CODE
+        # Recognize synthetic PE/Health by validated format only (QA-011) — not by
+        # a "PE"/"HLTH" prefix or a name containing "Health".
+        synthetic_pe = (not in_catalog) and _is_synthetic_pe_health(code)
 
-        # --- Credit validation / normalization (QA-005) ---
+        # --- Credit validation / normalization (QA-005 / QA-011) ---
         cr = e.get("credits")
         if cr is not None:
             try:
@@ -427,17 +437,20 @@ def recommend(profile: StudentProfile) -> dict:
                 raise HTTPException(status_code=422, detail=f"Credits for '{label}' must be a number.")
             if crf < 0:
                 raise HTTPException(status_code=422, detail=f"Credits for '{label}' cannot be negative.")
-            cat = _CATALOG_BY_CODE.get(code)
-            if cat is not None:
-                cat_cr = float(cat.get("credits", 0) or 0)
+            if in_catalog:
+                cat_cr = float(_CATALOG_BY_CODE[code].get("credits", 0) or 0)
                 # A recognized course cannot be worth more than its catalog value
                 # (e.g. a 5-credit course cannot earn 500). Values at or below the
                 # catalog value are kept, preserving legitimate semester/fractional credits.
                 if cat_cr and crf > cat_cr:
                     e = {**e, "credits": cat_cr}
+            elif synthetic_pe and crf > _MAX_SYNTHETIC_PE_CREDITS:
+                # A supported synthetic PE/Health record cannot exceed a year's
+                # credit; normalize an inflated override (e.g. PE9-1 with 500).
+                e = {**e, "credits": _MAX_SYNTHETIC_PE_CREDITS}
 
-        # --- Unrecognized course codes earn nothing automatically (QA-008) ---
-        if glevel >= 9 and code and code not in _CATALOG_BY_CODE and not _is_pe_health(code, e.get("name", "")):
+        # --- Unrecognized course codes earn nothing automatically (QA-008/QA-011) ---
+        if glevel >= 9 and code and not in_catalog and not synthetic_pe:
             e = {**e, "credits": 0, "unrecognized_code": True}
 
         # --- Duplicate / conflict handling (QA-004 / QA-009) ---
