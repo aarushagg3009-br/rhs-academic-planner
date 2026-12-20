@@ -662,6 +662,10 @@
     /* Welcome */
     .welcome-hero h1 { font-size:34px; line-height:1.12; letter-spacing:-1px; color:var(--g900); max-width:560px; }
     .welcome-hero .lead { font-size:16px; color:var(--g500); margin-top:14px; max-width:520px; line-height:1.55; }
+    .pathway-hero {
+      display:block; width:100%; max-width:560px; height:auto; margin: 26px 0;
+      border-radius:16px; border:1px solid var(--g200); box-shadow: 0 4px 16px rgba(6,40,28,.08);
+    }
     .grade-rail { display:flex; align-items:center; gap:6px; margin: 28px 0; flex-wrap:wrap; }
     .grade-pill {
       background:var(--blue-light); border:1px solid var(--blue-mid); color:var(--blue-dark);
@@ -733,12 +737,8 @@
       <div class="welcome-hero">
         <h1>Plan your future with confidence</h1>
         <p class="lead">Build a personalized academic plan from Grade 9 to Grade 12 using the 2026–2027 catalog. Track courses, meet graduation requirements, and explore a pathway to your goals.</p>
-        <div class="grade-rail">
-          <span class="grade-pill">Grade 9</span><span class="grade-arrow">&#8594;</span>
-          <span class="grade-pill">Grade 10</span><span class="grade-arrow">&#8594;</span>
-          <span class="grade-pill">Grade 11</span><span class="grade-arrow">&#8594;</span>
-          <span class="grade-pill future">Grade 12</span>
-        </div>
+        <img class="pathway-hero" src="/pwa/pathway-hero.png"
+             alt="A green scenic pathway from Grade 9 through Grade 12 to Graduation" />
         <div class="hero-btns">
           <button class="btn btn-primary" onclick="navTo('profile')">Create my academic plan &nbsp;&#8594;</button>
           <button class="btn btn-secondary" onclick="startSample()">Try a sample transcript</button>
