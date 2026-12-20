@@ -112,7 +112,11 @@ def hs_credits(courses: list[dict]) -> dict:
             in_prog += cr
             continue  # in-progress credits are not yet earned
         grade = str(c.get("grade", "")).strip().upper()
-        if grade not in _FAILING:
+        # A completed course earns credit only with a valid, non-failing final
+        # grade (a recognized letter grade or an explicit Pass). A blank or
+        # unrecognized final grade earns nothing (QA-006).
+        earns = (grade in _CP_POINTS and grade not in _FAILING) or grade in {"P", "PASS"}
+        if earns:
             earned += cr
     return {
         "attempted": round(attempted, 2),

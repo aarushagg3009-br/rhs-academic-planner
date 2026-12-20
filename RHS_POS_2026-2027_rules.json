@@ -1521,6 +1521,7 @@
         ],
         "ms_equivalent": "ALGEBRA_I_8",
         "ms_equivalent_alt": "MS-ALG-ACC",
+        "ms_equivalent_alt2": "MS-GEO-8",
         "ms_equivalent_alt3": "MS-ALG-REG",
         "ms_equivalent_min_gpa": {
           "MS-ALG-REG": 2.3,
@@ -1612,12 +1613,25 @@
       ],
       "duration": "full_year",
       "prerequisites": {
-        "type": "min_grade",
-        "course_codes": [
-          "3020"
-        ],
-        "min_gpa": 2.7,
-        "label": "B-"
+        "type": "any_of",
+        "conditions": [
+          {
+            "type": "min_grade",
+            "course_codes": [
+              "3020"
+            ],
+            "min_gpa": 2.7,
+            "label": "B-"
+          },
+          {
+            "type": "min_grade",
+            "course_codes": [
+              "MS-ALG-ACC"
+            ],
+            "min_gpa": 2.0,
+            "label": "C"
+          }
+        ]
       },
       "constraints": {
         "fulfills": [
@@ -1661,8 +1675,7 @@
         "fulfills": [
           "math",
           "geometry"
-        ],
-        "ms_equivalent": "MS-GEO-8"
+        ]
       }
     },
     {
@@ -1753,10 +1766,23 @@
       ],
       "duration": "full_year",
       "prerequisites": {
-        "type": "min_grade_group",
-        "group": "geometry_or_higher",
-        "min_gpa": 2.7,
-        "label": "B- in Honors Geometry (or A+ in CP Geometry)"
+        "type": "any_of",
+        "conditions": [
+          {
+            "type": "min_grade_group",
+            "group": "geometry_or_higher",
+            "min_gpa": 2.7,
+            "label": "B- in Honors Geometry (or A+ in CP Geometry)"
+          },
+          {
+            "type": "min_grade",
+            "course_codes": [
+              "MS-GEO-8"
+            ],
+            "min_gpa": 2.7,
+            "label": "B-"
+          }
+        ]
       },
       "constraints": {
         "fulfills": [

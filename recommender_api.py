@@ -383,26 +383,62 @@ def recommend(profile: StudentProfile) -> dict:
 
     Courses are ranked by a weighted score: base level score + career track bonus × college tier multiplier.
     """
-    tx_dicts = [e.model_dump() for e in profile.transcript]
+    raw_tx = [e.model_dump() for e in profile.transcript]
 
-    # Backend validation gate — never rely on the frontend alone. Reject
-    # transcripts with conflicting duplicate records (same course code, two
-    # different grades) before generating any plan.
-    _seen: dict[str, str] = {}
-    for e in tx_dicts:
+    # Backend validation gate — never rely on the frontend alone. This pass:
+    #  (QA-005) rejects negative credits and normalizes impossible credit
+    #           overrides for recognized courses to their catalog value;
+    #  (QA-004) rejects conflicting duplicates (same course + grade year, two
+    #           different grades) and collapses exact duplicates so credits and
+    #           GPA are not double-counted. Distinct enrollments in different
+    #           grade years (legitimate repeats / credit recovery) are preserved.
+    def _glevel(e) -> int:
+        try:
+            return int(e.get("grade_level") or 0)
+        except (TypeError, ValueError):
+            return 0
+
+    _seen: dict[tuple[str, int], str] = {}
+    tx_dicts: list[dict] = []
+    for e in raw_tx:
         code = str(e.get("course_code", "")).strip().upper()
         grade = str(e.get("grade", "")).strip().upper()
-        if not code:
-            continue
-        if code in _seen and _seen[code] != grade:
-            raise HTTPException(
-                status_code=422,
-                detail=(
-                    f"Conflicting grades for course '{code}' ({_seen[code]} and {grade}). "
-                    f"Resolve the conflict before generating a plan."
-                ),
-            )
-        _seen[code] = grade
+        glevel = _glevel(e)
+        label = code or str(e.get("name", "") or "course")
+
+        # --- Credit validation / normalization (QA-005) ---
+        cr = e.get("credits")
+        if cr is not None:
+            try:
+                crf = float(cr)
+            except (TypeError, ValueError):
+                raise HTTPException(status_code=422, detail=f"Credits for '{label}' must be a number.")
+            if crf < 0:
+                raise HTTPException(status_code=422, detail=f"Credits for '{label}' cannot be negative.")
+            cat = _CATALOG_BY_CODE.get(code)
+            if cat is not None:
+                cat_cr = float(cat.get("credits", 0) or 0)
+                # A recognized course cannot be worth more than its catalog value
+                # (e.g. a 5-credit course cannot earn 500). Values at or below the
+                # catalog value are kept, preserving legitimate semester/fractional credits.
+                if cat_cr and crf > cat_cr:
+                    e = {**e, "credits": cat_cr}
+
+        # --- Duplicate handling (QA-004) ---
+        if code:
+            key = (code, glevel)
+            if key in _seen:
+                if _seen[key] != grade:
+                    raise HTTPException(
+                        status_code=422,
+                        detail=(
+                            f"Conflicting grades for course '{code}' in grade {glevel} "
+                            f"({_seen[key]} and {grade}). Resolve the conflict before generating a plan."
+                        ),
+                    )
+                continue  # exact duplicate — already counted once, skip
+            _seen[key] = grade
+        tx_dicts.append(e)
 
     plan = build_multi_year_plan(
         _rules,
