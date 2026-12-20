@@ -15,6 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/roadmap.css" />
   <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -705,6 +706,25 @@
       .main { padding-bottom: 64px; }
       .sidebar { display:none; }
     }
+
+    /* ── Plan view toggle (Four-year roadmap / Year detail) ── */
+    .plan-view-toggle { display:flex; gap:6px; margin-bottom:16px; }
+    .plan-view-toggle button {
+      border:1px solid var(--g300); background:#fff; border-radius:8px;
+      padding:8px 14px; font-size:13px; font-weight:600; color:var(--g600);
+      cursor:pointer; font-family:inherit; transition:all .15s;
+    }
+    .plan-view-toggle button:hover { border-color:var(--green); }
+    .plan-view-toggle button.active { background:var(--green); border-color:var(--green); color:#fff; }
+
+    /* Roadmap export: isolate the roadmap for a clean landscape print and
+       reuse the browser print mechanism (no new export dependency). */
+    @media print {
+      body.printing-roadmap .shell *, body.printing-roadmap .modal-overlay { visibility:hidden; }
+      body.printing-roadmap #four-year-roadmap, body.printing-roadmap #four-year-roadmap * { visibility:visible; }
+      body.printing-roadmap #four-year-roadmap { position:absolute; left:0; top:0; width:100%; }
+      @page { size: landscape; margin: 10mm; }
+    }
   </style>
 </head>
 <body>
@@ -945,10 +965,17 @@
           <button class="pathway-btn"        id="pw-honors"      onclick="switchPathway('honors')">Honors Track</button>
           <button class="pathway-btn"        id="pw-accelerated" onclick="switchPathway('accelerated')">AP / Accelerated</button>
         </div>
-        <div id="transcript-summary" style="display:none;"></div>
         <div id="math-support-box" style="display:none;"></div>
-        <div class="tabs" id="year-tabs"></div>
-        <div id="plan-body"></div>
+        <div class="plan-view-toggle" id="plan-view-toggle">
+          <button id="pv-roadmap" class="active" onclick="setPlanView('roadmap')">Four-year roadmap</button>
+          <button id="pv-year"                   onclick="setPlanView('year')">Year detail</button>
+        </div>
+        <div id="four-year-roadmap"></div>
+        <div id="year-detail-view" style="display:none;">
+          <div id="transcript-summary" style="display:none;"></div>
+          <div class="tabs" id="year-tabs"></div>
+          <div id="plan-body"></div>
+        </div>
         <div class="grad-tracker" id="grad-tracker" style="display:none;"></div>
       </div>
     </div>
@@ -1005,6 +1032,8 @@
   <button class="bn-item"        data-nav="profile"    onclick="navTo('profile')"><i data-lucide="user"></i>Profile</button>
 </nav>
 
+<!-- Four-year roadmap presentation component (vanilla JS, no deps, no AI). -->
+<script src="/roadmap.js"></script>
 <script>
   const API = '';
 
@@ -1712,6 +1741,208 @@
     clearErr();
     planData = null; allPathways = {}; activePathway = 'balanced'; activeYear = null;
     window._transcriptStatus = 'valid'; window._provisionalPlan = false;
+    // Tear down the roadmap so a new transcript starts clean (no stale rows/listeners).
+    if (roadmap) { roadmap.destroy(); roadmap = null; }
+    planView = 'roadmap';
+  }
+
+  // ══ Four-year roadmap integration ═══════════════════════════════════════════
+  // One adapter translates the EXISTING plan + transcript state into the
+  // presentation component's model. No academic logic here — the Python rules
+  // engine owns eligibility, GPA, credits and graduation; this only maps data.
+  let roadmap = null;
+  let planView = 'roadmap';
+  const ROADMAP_ROWS = [
+    { id:'english', label:'English' }, { id:'math', label:'Mathematics' },
+    { id:'science', label:'Science' }, { id:'social_studies', label:'Social Studies' },
+    { id:'world_language', label:'World Language' }, { id:'elective_1', label:'Elective 1' },
+    { id:'elective_2', label:'Elective 2' }, { id:'pe_health', label:'PE / Health' },
+  ];
+  const ROADMAP_SLOT_IDS = new Set(ROADMAP_ROWS.map(r => r.id));
+  const PATHWAY_LABELS = { balanced:'Balanced', honors:'Honors Track', accelerated:'AP / Accelerated' };
+
+  // Department (from the catalog) → roadmap subject row. Electives return null
+  // and are placed into the next free elective row for that year.
+  function _deptToRow(dept) {
+    const d = (dept || '').toLowerCase();
+    if (d.includes('english')) return 'english';
+    if (d.includes('math')) return 'math';
+    if (d.includes('science')) return 'science';
+    if (d.includes('social')) return 'social_studies';
+    if (d.includes('world lang') || d.includes('language')) return 'world_language';
+    if (d.includes('physical') || d.includes('health') || /\bpe\b/.test(d)) return 'pe_health';
+    return null;
+  }
+  // Row for a historical course: catalog department first, then a code/name fallback
+  // (PE/Health codes such as PE9/HLTH are synthetic and not in the catalog).
+  function _rowForHistory(info, code, name) {
+    const byDept = _deptToRow(info.department);
+    if (byDept) return byDept;
+    const cc = (code || '').toUpperCase(), n = (name || '').toLowerCase();
+    if (/^PE\d|^HLTH|^MS-PE/.test(cc) || n.includes('physical education') || n.includes('health')) return 'pe_health';
+    return null;
+  }
+  function _roadmapLevel(level) {
+    const l = (level || '').toLowerCase();
+    if (l.includes('ap')) return 'AP';
+    if (l.includes('hon')) return 'Honors';
+    if (l.includes('cp')) return 'CP';
+    return 'Other';
+  }
+  const _num = x => (typeof x === 'number' && Number.isFinite(x)) ? x : null;
+
+  function adaptStateToRoadmap() {
+    const plan = _currentPlan() || {};
+    const ta = window._ta || {};
+    const grad = window._gradCheck || [];
+    const sg = parseInt(document.getElementById('student-grade').value) || 9;
+    const pathwayLabel = PATHWAY_LABELS[activePathway] || 'Balanced';
+
+    const planGrades = Object.keys(plan)
+      .map(k => parseInt(String(k).replace('grade_', '')))
+      .filter(g => g >= 9 && g <= 12).sort((a, b) => a - b);
+    const startPlan = planGrades.length ? planGrades[0] : sg;
+    const suggestedGrade = Object.values(plan)
+      .flatMap(s => Object.values(s).flat())
+      .find(c => c && c.suggested_grade)?.suggested_grade || '';
+
+    // catalog lookup for department/level/credits of historical (transcript) courses
+    const cat = {};
+    (CATALOG || []).forEach(c => { cat[(c.course_code || '').toUpperCase()] = c; });
+
+    const byGrade = { 9:[], 10:[], 11:[], 12:[] };
+    const electiveIdx = { 9:0, 10:0, 11:0, 12:0 };
+    const nextElectiveRow = (g) => {
+      electiveIdx[g] += 1;
+      return electiveIdx[g] <= 2 ? 'elective_' + electiveIdx[g] : 'elective_' + electiveIdx[g];
+    };
+
+    // 1) Historical / in-progress courses come from the actual transcript.
+    //    Grade 8 (and below) is placement evidence only — never in the HS matrix.
+    (typeof txState !== 'undefined' ? txState : []).forEach((c, i) => {
+      const g = parseInt(c.grade_level);
+      if (!(g >= 9 && g <= 12) || !c.course_code) return;
+      const info = cat[(c.course_code || '').toUpperCase()] || {};
+      let rowId = _rowForHistory(info, c.course_code, c.name);
+      if (!rowId) rowId = nextElectiveRow(g);
+      const inProg = c.status === 'in_progress';
+      byGrade[g].push({
+        id: 'h|' + g + '|' + c.course_code + '|' + i, rowId,
+        name: c.name || info.name || c.course_code, code: c.course_code || '',
+        level: _roadmapLevel(info.level),
+        status: inProg ? 'in_progress' : 'completed',
+        eligibility: 'eligible',
+        actualGrade: c.grade || '',
+        gradeKind: inProg ? (c.provisional_grade ? 'MP1' : 'current') : 'final',
+        targetGrade: '', credits: _num(c.credits) ?? _num(info.credits),
+        threshold: '', term: '', canChange: false,
+      });
+    });
+
+    // 2) Future selected courses come from the engine's plan response.
+    planGrades.forEach(g => {
+      const slots = plan['grade_' + g] || {};
+      Object.keys(slots).forEach(slot => {
+        const courses = (slots[slot] || []).filter(c => c.eligible !== false);
+        if (!courses.length) return;           // blank = no course, not a failure
+        const sel = courses[0];                // backend pins the locked choice first
+        const rowId = ROADMAP_SLOT_IDS.has(slot) ? slot
+          : (String(slot).startsWith('elective') ? slot : nextElectiveRow(g));
+        byGrade[g].push({
+          id: 'p|grade_' + g + '|' + slot, rowId,
+          name: sel.name || sel.course_code, code: sel.course_code || '',
+          level: _roadmapLevel(sel.level),
+          status: g === startPlan ? 'planned' : 'projected',
+          eligibility: sel.conditional ? 'conditional' : 'eligible',
+          actualGrade: '', gradeKind: '',
+          targetGrade: sel.suggested_grade || '',
+          credits: _num(sel.credits) ?? 5,
+          threshold: (sel.prereq_summary && sel.prereq_summary !== 'None') ? sel.prereq_summary : '',
+          term: '', canChange: courses.length > 1,
+        });
+      });
+    });
+
+    const curYear = new Date().getFullYear();
+    const years = [9, 10, 11, 12].map(g => {
+      const courses = byGrade[g];
+      const hasIP = courses.some(c => c.status === 'in_progress');
+      let label = 'Not in plan';
+      if (g < startPlan) label = hasIP ? 'In progress' : (courses.length ? 'Completed' : 'Not in plan');
+      else if (g === startPlan) label = hasIP ? 'In progress' : 'Planned';
+      else label = 'Projected';
+      const yr = curYear + (g - sg);
+      return { grade: g, academicYear: `${yr}–${String(yr + 1).slice(2)}`, label, plannedCredits: null, courses };
+    });
+
+    const gw = ta.rhs_gpa_provisional?.weighted ?? ta.rhs_gpa?.weighted ?? null;
+    const gu = ta.rhs_gpa_provisional?.unweighted ?? ta.rhs_gpa?.unweighted ?? null;
+
+    return {
+      title: 'My four-year plan',
+      subtitle: `${pathwayLabel} pathway · Entering Grade ${sg}${suggestedGrade ? ` · Target grade ${suggestedGrade}` : ''}`,
+      summary: {
+        earnedCredits: _num(ta.hs_credits_earned), requiredCredits: 120,
+        pendingCredits: _num(ta.hs_credits_in_progress),
+        weightedGpa: _num(gw), unweightedGpa: _num(gu),
+      },
+      warnings: grad.filter(r => r.status && r.status !== 'met').map(r => r.requirement),
+      assumptions: suggestedGrade ? `Future courses assume target grade ${suggestedGrade}.` : '',
+      rows: ROADMAP_ROWS.map(r => ({ id: r.id, label: r.label })),
+      years,
+    };
+  }
+
+  function refreshRoadmap() {
+    if (!Object.keys(allPathways).length) return;
+    const model = adaptStateToRoadmap();
+    if (roadmap) { roadmap.update(model); return; }
+    roadmap = RHSRoadmap.mount(document.getElementById('four-year-roadmap'), model, {
+      onCourse(course) {
+        // completed / in-progress → read-only transcript detail (never edits the record);
+        // planned / projected → existing Change-course modal (re-invokes the rules engine).
+        if (course.status === 'completed' || course.status === 'in_progress') {
+          openRoadmapHistoryDetail(course);
+        } else {
+          const parts = String(course.id).split('|');   // ['p','grade_10','elective_1']
+          openCourseDetail(parts[1], parts[2]);
+        }
+      },
+      onRequirements() { navTo('graduation'); },
+      onExport() {
+        document.body.classList.add('printing-roadmap');
+        roadmap.setView('all');
+        try { window.print(); } finally { document.body.classList.remove('printing-roadmap'); }
+      },
+    });
+  }
+
+  function setPlanView(view) {
+    planView = view;
+    document.getElementById('pv-roadmap').classList.toggle('active', view === 'roadmap');
+    document.getElementById('pv-year').classList.toggle('active', view === 'year');
+    document.getElementById('four-year-roadmap').style.display = view === 'roadmap' ? '' : 'none';
+    document.getElementById('year-detail-view').style.display = view === 'year' ? '' : 'none';
+  }
+
+  // Read-only detail for a historical/in-progress course (reuses the modal shell).
+  function openRoadmapHistoryDetail(course) {
+    _modalCtx = null;
+    document.getElementById('cm-title').textContent = course.name;
+    const gradeLine = course.status === 'completed'
+      ? `<div class="md-attr"><span class="k">Final grade</span><span class="v">${esc(course.actualGrade || '—')}</span></div>`
+      : `<div class="md-attr"><span class="k">${esc(course.gradeKind || 'Current')} grade</span><span class="v">${esc(course.actualGrade || 'In progress')}</span></div>`;
+    document.getElementById('cm-body').innerHTML = `
+      <div>
+        <div class="md-attr"><span class="k">Status</span><span class="v">${course.status === 'completed' ? 'Completed' : 'In progress'}</span></div>
+        <div class="md-attr"><span class="k">Course code</span><span class="v">${esc(course.code || '—')}</span></div>
+        <div class="md-attr"><span class="k">Level</span><span class="v">${esc(course.level || 'Other')}</span></div>
+        ${gradeLine}
+        ${course.credits != null ? `<div class="md-attr"><span class="k">Credit value</span><span class="v">${course.credits} credits</span></div>` : ''}
+        <div class="md-note">&#8505; Historical record — shown for reference and used as a prerequisite; it is not editable here.</div>
+      </div>`;
+    document.getElementById('cm-save').style.display = 'none';
+    document.getElementById('course-modal').classList.add('open');
   }
 
   // ── Star rating & feedback ──────────────────────────────────────────────────
@@ -1854,6 +2085,10 @@
     ).join('');
 
     renderYear(activeYear, data[activeYear], true, provisional);
+
+    // Four-year roadmap (default view) — rebuilt atomically from the same state.
+    refreshRoadmap();
+    setPlanView(planView);
 
     // Graduation progress page
     renderGraduation(gradCheck, ta);
@@ -2025,6 +2260,7 @@
     const pick = found >= 0 ? found : 0;   // backend pins the locked course first
     _modalCtx = { year, slot, courses, pick };
     renderCourseDetail();
+    document.getElementById('cm-save').style.display = '';   // restore (history view hides it)
     document.getElementById('course-modal').classList.add('open');
   }
 

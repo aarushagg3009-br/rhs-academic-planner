@@ -124,6 +124,24 @@ async def serve_service_worker():
         headers={"Cache-Control": "no-cache"},
     )
 
+
+_FRONTEND_DIR = Path(__file__).parent / "frontend"
+
+@app.get("/roadmap.js", include_in_schema=False)
+async def serve_roadmap_js():
+    # Four-year roadmap presentation component (vanilla JS, no deps, no AI).
+    return Response(
+        (_FRONTEND_DIR / "roadmap.js").read_text(),
+        media_type="application/javascript",
+    )
+
+@app.get("/roadmap.css", include_in_schema=False)
+async def serve_roadmap_css():
+    return Response(
+        (_FRONTEND_DIR / "roadmap.css").read_text(),
+        media_type="text/css",
+    )
+
 @app.get("/pwa/{filename}", include_in_schema=False)
 async def serve_pwa_file(filename: str):
     path = _PWA_DIR / filename
