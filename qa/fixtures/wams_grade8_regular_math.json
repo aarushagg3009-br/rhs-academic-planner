@@ -1,0 +1,21 @@
+{
+  "name": "WAMS Grade-8 regular Math 08 -> Algebra I standard progression (WAMS school codes)",
+  "student_grade": 9,
+  "target_tier": "top20_30",
+  "career_tracks": ["computer_science"],
+  "preferred_language": "spanish",
+  "courses": [
+    {"course_code": "480", "name": "English 08",        "grade": "B", "grade_level": 8, "credits": 0},
+    {"course_code": "580", "name": "Math 08",           "grade": "B", "grade_level": 8, "credits": 0},
+    {"course_code": "780", "name": "Science 08",        "grade": "B", "grade_level": 8, "credits": 0},
+    {"course_code": "880", "name": "Social Studies 08", "grade": "B", "grade_level": 8, "credits": 0},
+    {"course_code": "084", "name": "Spanish 08",        "grade": "B", "grade_level": 8, "credits": 0}
+  ],
+  "expect": {
+    "latest_completed_grade": 8,
+    "planning_start_grade": 9,
+    "hs_credits_earned": 0.0,
+    "eligible":     {"grade_9": {"math": "3020"}},
+    "not_eligible": {"grade_9": {"math": ["304H", "3040", "3045"]}}
+  }
+}

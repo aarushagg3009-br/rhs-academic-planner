@@ -1,0 +1,20 @@
+{
+  "name": "WAMS Grade-8 Geometry 08 B- -> Honors Algebra II placement",
+  "student_grade": 9,
+  "target_tier": "top20_30",
+  "career_tracks": ["computer_science"],
+  "preferred_language": "french",
+  "courses": [
+    {"course_code": "480", "name": "English 08",        "grade": "A-", "grade_level": 8, "credits": 0},
+    {"course_code": "584", "name": "Geometry 08",        "grade": "B-", "grade_level": 8, "credits": 0},
+    {"course_code": "780", "name": "Science 08",         "grade": "A",  "grade_level": 8, "credits": 0},
+    {"course_code": "880", "name": "Social Studies 08",  "grade": "A-", "grade_level": 8, "credits": 0},
+    {"course_code": "081", "name": "French 08",          "grade": "A",  "grade_level": 8, "credits": 0}
+  ],
+  "expect": {
+    "latest_completed_grade": 8,
+    "planning_start_grade": 9,
+    "hs_credits_earned": 0.0,
+    "eligible": {"grade_9": {"math": "306H"}}
+  }
+}

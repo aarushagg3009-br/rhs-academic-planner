@@ -222,7 +222,7 @@
     .yr-bulk select { font-size:12px; padding:5px 8px; width:auto; }
 
     .crow {
-      display:grid; grid-template-columns: 1fr 74px 118px 108px 28px; gap:8px; align-items:center;
+      display:grid; grid-template-columns: 1fr 62px 74px 118px 108px 28px; gap:8px; align-items:center;
       padding:7px 4px; border-bottom:1px solid var(--g100);
     }
     .crow:last-child { border-bottom:none; }
@@ -232,11 +232,11 @@
     .crow .c-code { font-family:monospace; font-size:10px; color:var(--g400); }
     .crow .c-flag { color:var(--amber); font-size:11px; }
     .tx-review-hdr {
-      display:grid; grid-template-columns: 1fr 74px 118px 108px 28px; gap:8px;
+      display:grid; grid-template-columns: 1fr 62px 74px 118px 108px 28px; gap:8px;
       padding:0 4px 6px; font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:.05em; color:var(--g400);
     }
     @media (max-width:640px) {
-      .crow, .tx-review-hdr { grid-template-columns: 1fr 64px; }
+      .crow, .tx-review-hdr { grid-template-columns: 1fr 62px 64px; }
       .crow .c-status, .crow .c-exam, .tx-review-hdr .h-status, .tx-review-hdr .h-exam { grid-column: 1 / -1; }
       .crow { gap:6px; }
     }
@@ -879,6 +879,7 @@
         </div>
         <!-- hidden datalist of catalog course names for the searchable name field -->
         <datalist id="catalog-names"></datalist>
+        <datalist id="catalog-names-g8"></datalist>
       </div>
 
     </div>
@@ -1193,10 +1194,16 @@
   }).catch(() => {}); // fire-and-forget, never block the UI
 
   // Load catalog course names for the searchable name field in the review.
-  let CATALOG = [];
+  let CATALOG = [];        // high-school (grade 9–12) courses
+  let CATALOG_G8 = [];     // WAMS grade-8 courses
   fetch(`${API}/courses`).then(r => r.json()).then(list => {
     CATALOG = list;
     const dl = document.getElementById('catalog-names');
+    if (dl) dl.innerHTML = list.map(c => `<option value="${esc(c.name)}">${esc(c.course_code)}</option>`).join('');
+  }).catch(() => {});
+  fetch(`${API}/courses/grade8`).then(r => r.json()).then(list => {
+    CATALOG_G8 = list;
+    const dl = document.getElementById('catalog-names-g8');
     if (dl) dl.innerHTML = list.map(c => `<option value="${esc(c.name)}">${esc(c.course_code)}</option>`).join('');
   }).catch(() => {});
 
@@ -1459,6 +1466,9 @@
       exam_status: examStatus,
       credits: (c.credits != null && c.credits !== '') ? parseFloat(c.credits) : null,
       unresolved: !!c.unresolved,
+      mp_grades: Array.isArray(c.mp_grades) ? c.mp_grades : [],
+      provisional_grade: !!c.provisional_grade,
+      planner_code: c.planner_code || null,
     };
   }
 
@@ -1537,7 +1547,7 @@
               </label>
             </div>
             <div class="tx-review-hdr">
-              <span>Course</span><span>Grade</span><span class="h-status">Status</span><span class="h-exam">AP exam</span><span></span>
+              <span>Course</span><span>Year</span><span>Grade</span><span class="h-status">Status</span><span class="h-exam">AP exam</span><span></span>
             </div>
             ${rows}
           </div>
@@ -1547,15 +1557,21 @@
 
   function _courseRow(c) {
     const unresolved = c.unresolved || !c.course_code;
+    // Grade-8 rows suggest WAMS Grade-8 courses; higher grades suggest the HS catalog.
+    const dl = (c.grade_level === 8) ? 'catalog-names-g8' : 'catalog-names';
     return `
       <div class="crow ${unresolved?'unresolved':''}" data-id="${c._id}">
         <div class="c-name">
-          <input type="text" list="catalog-names" placeholder="Course name" value="${esc(c.name)}"
+          <input type="text" list="${dl}" placeholder="Course name" value="${esc(c.name)}"
                  onchange="updateCourse(${c._id},'name',this.value)">
           <span class="c-code">${unresolved ? '<span class="c-flag">&#9888; code?</span> ' : ''}<input type="text" value="${esc(c.course_code)}" placeholder="code"
                  style="width:84px;font-family:monospace;font-size:10px;border:none;background:transparent;padding:0;color:var(--g400);"
                  onchange="updateCourse(${c._id},'course_code',this.value.toUpperCase().trim())"></span>
+          ${c.provisional_grade && c.grade ? `<span class="c-flag" style="color:var(--g400)">interim MP grade ${esc(c.grade)} · no final yet</span>` : ''}
         </div>
+        <select onchange="updateCourse(${c._id},'grade_level',this.value)" title="School year">
+          ${[8,9,10,11,12].map(gl=>`<option value="${gl}"${gl===c.grade_level?' selected':''}>Gr ${gl}</option>`).join('')}
+        </select>
         <select onchange="updateCourse(${c._id},'grade',this.value)">
           ${GRADES.map(g=>`<option value="${g}"${g===c.grade?' selected':''}>${g}</option>`).join('')}
           ${!GRADES.includes(c.grade)?`<option value="" selected>—</option>`:''}
@@ -1583,8 +1599,18 @@
     c[field] = value;
     if (field === 'course_code') c.unresolved = false;  // user resolved it
     // Picking a catalog name auto-fills the course code and clears the flag.
+    // Grade-8 rows resolve against the WAMS catalog (using the Ridge placement
+    // code when one exists, else the WAMS school code); others use the HS catalog.
     if (field === 'name') {
-      const hit = (CATALOG || []).find(x => x.name.toLowerCase() === String(value).toLowerCase());
+      const nm = String(value).toLowerCase();
+      if (c.grade_level === 8) {
+        const g8 = (CATALOG_G8 || []).find(x => x.name.toLowerCase() === nm
+          || (x.aliases || []).some(a => a.toLowerCase() === nm));
+        // Show the WAMS school code (leading zeros preserved); placement is
+        // resolved server-side from the planner code, not the printed code.
+        if (g8) { c.course_code = g8.course_code; c.planner_code = g8.planner_code; c.name = g8.name; c.unresolved = false; renderReview(); return; }
+      }
+      const hit = (CATALOG || []).find(x => x.name.toLowerCase() === nm);
       if (hit) { c.course_code = hit.course_code; c.unresolved = false; renderReview(); return; }
     }
     if (field === 'status' || field === 'grade_level' || field === 'course_code') renderReview();

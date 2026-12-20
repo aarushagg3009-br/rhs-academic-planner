@@ -1,0 +1,848 @@
+{
+  "WAMS_01_completed.pdf": {
+    "student_grade": 8,
+    "grade8_completed": true,
+    "source_grade8_row_count": 10,
+    "distinct_grade8_row_count": 10,
+    "source_grade8_rows": [
+      {
+        "code": "380",
+        "name": "Language Arts 08",
+        "mp": [
+          "B",
+          "B",
+          "B",
+          "B"
+        ],
+        "final": "B",
+        "term": "FY"
+      },
+      {
+        "code": "480",
+        "name": "English 08",
+        "mp": [
+          "B+",
+          "B+",
+          "B+",
+          "B+"
+        ],
+        "final": "B+",
+        "term": "FY"
+      },
+      {
+        "code": "580",
+        "name": "Math 08",
+        "mp": [
+          "B",
+          "B",
+          "B",
+          "B"
+        ],
+        "final": "B",
+        "term": "FY"
+      },
+      {
+        "code": "780",
+        "name": "Science 08",
+        "mp": [
+          "B",
+          "B",
+          "B",
+          "B"
+        ],
+        "final": "B",
+        "term": "FY"
+      },
+      {
+        "code": "880",
+        "name": "Social Studies 08",
+        "mp": [
+          "B+",
+          "B+",
+          "B+",
+          "B+"
+        ],
+        "final": "B+",
+        "term": "FY"
+      },
+      {
+        "code": "084",
+        "name": "Spanish 08",
+        "mp": [
+          "B+",
+          "B+",
+          "B+",
+          "B+"
+        ],
+        "final": "B+",
+        "term": "FY"
+      },
+      {
+        "code": "685",
+        "name": "Physical Education 08",
+        "mp": [
+          "A",
+          "A",
+          "A",
+          "A"
+        ],
+        "final": "A",
+        "term": "FY"
+      },
+      {
+        "code": "681",
+        "name": "Health 08",
+        "mp": [
+          "A-",
+          "A-",
+          "",
+          ""
+        ],
+        "final": "A-",
+        "term": "S1"
+      },
+      {
+        "code": "277",
+        "name": "Computer Game Design & Development",
+        "mp": [
+          "B+",
+          "B+",
+          "",
+          ""
+        ],
+        "final": "B+",
+        "term": "S1"
+      },
+      {
+        "code": "287",
+        "name": "Intro to Robotics",
+        "mp": [
+          "",
+          "",
+          "A",
+          "A"
+        ],
+        "final": "A",
+        "term": "S2"
+      }
+    ],
+    "exclude_grades": [
+      6,
+      7
+    ],
+    "notes": ""
+  },
+  "WAMS_02_completed.pdf": {
+    "student_grade": 8,
+    "grade8_completed": true,
+    "source_grade8_row_count": 10,
+    "distinct_grade8_row_count": 10,
+    "source_grade8_rows": [
+      {
+        "code": "380",
+        "name": "Language Arts 08",
+        "mp": [
+          "A-",
+          "A-",
+          "A-",
+          "A-"
+        ],
+        "final": "A-",
+        "term": "FY"
+      },
+      {
+        "code": "480",
+        "name": "English 08",
+        "mp": [
+          "A",
+          "A",
+          "A",
+          "A"
+        ],
+        "final": "A",
+        "term": "FY"
+      },
+      {
+        "code": "581",
+        "name": "Algebra I - 08",
+        "mp": [
+          "A-",
+          "A",
+          "A",
+          "A+"
+        ],
+        "final": "A",
+        "term": "FY"
+      },
+      {
+        "code": "780",
+        "name": "Science 08",
+        "mp": [
+          "A-",
+          "A-",
+          "A-",
+          "A-"
+        ],
+        "final": "A-",
+        "term": "FY"
+      },
+      {
+        "code": "880",
+        "name": "Social Studies 08",
+        "mp": [
+          "A",
+          "A",
+          "A",
+          "A"
+        ],
+        "final": "A",
+        "term": "FY"
+      },
+      {
+        "code": "084B",
+        "name": "Spanish 1B",
+        "mp": [
+          "A-",
+          "A-",
+          "A-",
+          "A-"
+        ],
+        "final": "A-",
+        "term": "FY"
+      },
+      {
+        "code": "685",
+        "name": "Physical Education 08",
+        "mp": [
+          "A",
+          "A",
+          "A",
+          "A"
+        ],
+        "final": "A",
+        "term": "FY"
+      },
+      {
+        "code": "681",
+        "name": "Health 08",
+        "mp": [
+          "A-",
+          "A-",
+          "",
+          ""
+        ],
+        "final": "A-",
+        "term": "S1"
+      },
+      {
+        "code": "277",
+        "name": "Computer Game Design & Development",
+        "mp": [
+          "B+",
+          "B+",
+          "",
+          ""
+        ],
+        "final": "B+",
+        "term": "S1"
+      },
+      {
+        "code": "287",
+        "name": "Intro to Robotics",
+        "mp": [
+          "",
+          "",
+          "A",
+          "A"
+        ],
+        "final": "A",
+        "term": "S2"
+      }
+    ],
+    "exclude_grades": [
+      6,
+      7
+    ],
+    "notes": ""
+  },
+  "WAMS_03_completed.pdf": {
+    "student_grade": 8,
+    "grade8_completed": true,
+    "source_grade8_row_count": 10,
+    "distinct_grade8_row_count": 10,
+    "source_grade8_rows": [
+      {
+        "code": "380",
+        "name": "Language Arts 08",
+        "mp": [
+          "A",
+          "A",
+          "A",
+          "A"
+        ],
+        "final": "A",
+        "term": "FY"
+      },
+      {
+        "code": "480",
+        "name": "English 08",
+        "mp": [
+          "A-",
+          "A-",
+          "A-",
+          "A-"
+        ],
+        "final": "A-",
+        "term": "FY"
+      },
+      {
+        "code": "584",
+        "name": "Geometry 08",
+        "mp": [
+          "C+",
+          "B-",
+          "B",
+          "B-"
+        ],
+        "final": "B-",
+        "term": "FY"
+      },
+      {
+        "code": "780",
+        "name": "Science 08",
+        "mp": [
+          "A",
+          "A",
+          "A",
+          "A"
+        ],
+        "final": "A",
+        "term": "FY"
+      },
+      {
+        "code": "880",
+        "name": "Social Studies 08",
+        "mp": [
+          "A-",
+          "A-",
+          "A-",
+          "A-"
+        ],
+        "final": "A-",
+        "term": "FY"
+      },
+      {
+        "code": "081",
+        "name": "French 08",
+        "mp": [
+          "A",
+          "A",
+          "A",
+          "A"
+        ],
+        "final": "A",
+        "term": "FY"
+      },
+      {
+        "code": "685",
+        "name": "Physical Education 08",
+        "mp": [
+          "A",
+          "A",
+          "A",
+          "A"
+        ],
+        "final": "A",
+        "term": "FY"
+      },
+      {
+        "code": "681",
+        "name": "Health 08",
+        "mp": [
+          "A-",
+          "A-",
+          "",
+          ""
+        ],
+        "final": "A-",
+        "term": "S1"
+      },
+      {
+        "code": "277",
+        "name": "Computer Game Design & Development",
+        "mp": [
+          "B+",
+          "B+",
+          "",
+          ""
+        ],
+        "final": "B+",
+        "term": "S1"
+      },
+      {
+        "code": "287",
+        "name": "Intro to Robotics",
+        "mp": [
+          "",
+          "",
+          "A",
+          "A"
+        ],
+        "final": "A",
+        "term": "S2"
+      }
+    ],
+    "exclude_grades": [
+      6,
+      7
+    ],
+    "notes": ""
+  },
+  "WAMS_04_current.pdf": {
+    "student_grade": 8,
+    "grade8_completed": false,
+    "source_grade8_row_count": 11,
+    "distinct_grade8_row_count": 11,
+    "source_grade8_rows": [
+      {
+        "code": "380",
+        "name": "Language Arts 08",
+        "mp": [
+          "B+",
+          "",
+          "",
+          ""
+        ],
+        "final": "",
+        "term": "FY"
+      },
+      {
+        "code": "480",
+        "name": "English 08",
+        "mp": [
+          "A-",
+          "",
+          "",
+          ""
+        ],
+        "final": "",
+        "term": "FY"
+      },
+      {
+        "code": "583",
+        "name": "Accelerated Algebra I",
+        "mp": [
+          "B-",
+          "",
+          "",
+          ""
+        ],
+        "final": "",
+        "term": "FY"
+      },
+      {
+        "code": "780",
+        "name": "Science 08",
+        "mp": [
+          "B+",
+          "",
+          "",
+          ""
+        ],
+        "final": "",
+        "term": "FY"
+      },
+      {
+        "code": "880",
+        "name": "Social Studies 08",
+        "mp": [
+          "A",
+          "",
+          "",
+          ""
+        ],
+        "final": "",
+        "term": "FY"
+      },
+      {
+        "code": "082",
+        "name": "Italian 08",
+        "mp": [
+          "B+",
+          "",
+          "",
+          ""
+        ],
+        "final": "",
+        "term": "FY"
+      },
+      {
+        "code": "685",
+        "name": "Physical Education 08",
+        "mp": [
+          "A",
+          "",
+          "",
+          ""
+        ],
+        "final": "",
+        "term": "FY"
+      },
+      {
+        "code": "681",
+        "name": "Health 08",
+        "mp": [
+          "A-",
+          "",
+          "",
+          ""
+        ],
+        "final": "",
+        "term": "S1"
+      },
+      {
+        "code": "277",
+        "name": "Computer Game Design & Development",
+        "mp": [
+          "B+",
+          "",
+          "",
+          ""
+        ],
+        "final": "",
+        "term": "S1"
+      },
+      {
+        "code": "287",
+        "name": "Intro to Robotics",
+        "mp": [
+          "",
+          "",
+          "",
+          ""
+        ],
+        "final": "",
+        "term": "S2"
+      },
+      {
+        "code": "183",
+        "name": "Band 08",
+        "mp": [
+          "A",
+          "",
+          "",
+          ""
+        ],
+        "final": "",
+        "term": "FY"
+      }
+    ],
+    "exclude_grades": [
+      6,
+      7
+    ],
+    "notes": ""
+  },
+  "WAMS_05_current.pdf": {
+    "student_grade": 8,
+    "grade8_completed": false,
+    "source_grade8_row_count": 11,
+    "distinct_grade8_row_count": 11,
+    "source_grade8_rows": [
+      {
+        "code": "380",
+        "name": "Language Arts 08",
+        "mp": [
+          "C+",
+          "",
+          "",
+          ""
+        ],
+        "final": "",
+        "term": "FY"
+      },
+      {
+        "code": "480",
+        "name": "English 08",
+        "mp": [
+          "C",
+          "",
+          "",
+          ""
+        ],
+        "final": "",
+        "term": "FY"
+      },
+      {
+        "code": "581",
+        "name": "Algebra I - 08",
+        "mp": [
+          "C",
+          "",
+          "",
+          ""
+        ],
+        "final": "",
+        "term": "FY"
+      },
+      {
+        "code": "780",
+        "name": "Science 08",
+        "mp": [
+          "B-",
+          "",
+          "",
+          ""
+        ],
+        "final": "",
+        "term": "FY"
+      },
+      {
+        "code": "880",
+        "name": "Social Studies 08",
+        "mp": [
+          "C+",
+          "",
+          "",
+          ""
+        ],
+        "final": "",
+        "term": "FY"
+      },
+      {
+        "code": "083",
+        "name": "Latin 08",
+        "mp": [
+          "C+",
+          "",
+          "",
+          ""
+        ],
+        "final": "",
+        "term": "FY"
+      },
+      {
+        "code": "685",
+        "name": "Physical Education 08",
+        "mp": [
+          "A",
+          "",
+          "",
+          ""
+        ],
+        "final": "",
+        "term": "FY"
+      },
+      {
+        "code": "681",
+        "name": "Health 08",
+        "mp": [
+          "A-",
+          "",
+          "",
+          ""
+        ],
+        "final": "",
+        "term": "S1"
+      },
+      {
+        "code": "277",
+        "name": "Computer Game Design & Development",
+        "mp": [
+          "B+",
+          "",
+          "",
+          ""
+        ],
+        "final": "",
+        "term": "S1"
+      },
+      {
+        "code": "287",
+        "name": "Intro to Robotics",
+        "mp": [
+          "",
+          "",
+          "",
+          ""
+        ],
+        "final": "",
+        "term": "S2"
+      },
+      {
+        "code": "585",
+        "name": "Math Support 08",
+        "mp": [
+          "B",
+          "",
+          "",
+          ""
+        ],
+        "final": "",
+        "term": "FY"
+      }
+    ],
+    "exclude_grades": [
+      6,
+      7
+    ],
+    "notes": ""
+  },
+  "WAMS_06_current.pdf": {
+    "student_grade": 8,
+    "grade8_completed": false,
+    "source_grade8_row_count": 12,
+    "distinct_grade8_row_count": 11,
+    "source_grade8_rows": [
+      {
+        "code": "380",
+        "name": "Language Arts 08",
+        "mp": [
+          "B+",
+          "",
+          "",
+          ""
+        ],
+        "final": "",
+        "term": "FY"
+      },
+      {
+        "code": "480",
+        "name": "English 08",
+        "mp": [
+          "B",
+          "",
+          "",
+          ""
+        ],
+        "final": "",
+        "term": "FY"
+      },
+      {
+        "code": "580",
+        "name": "Math 08",
+        "mp": [
+          "B",
+          "",
+          "",
+          ""
+        ],
+        "final": "",
+        "term": "FY"
+      },
+      {
+        "code": "780",
+        "name": "Science 08",
+        "mp": [
+          "I",
+          "",
+          "",
+          ""
+        ],
+        "final": "",
+        "term": "FY"
+      },
+      {
+        "code": "880",
+        "name": "Social Studies 08",
+        "mp": [
+          "",
+          "",
+          "",
+          ""
+        ],
+        "final": "",
+        "term": "FY"
+      },
+      {
+        "code": "",
+        "name": "Spanish 8",
+        "mp": [
+          "B",
+          "",
+          "",
+          ""
+        ],
+        "final": "",
+        "term": "FY"
+      },
+      {
+        "code": "685",
+        "name": "Physical Education 08",
+        "mp": [
+          "A",
+          "",
+          "",
+          ""
+        ],
+        "final": "",
+        "term": "FY"
+      },
+      {
+        "code": "681",
+        "name": "Health 08",
+        "mp": [
+          "A-",
+          "",
+          "",
+          ""
+        ],
+        "final": "",
+        "term": "S1"
+      },
+      {
+        "code": "277",
+        "name": "Computer Game Design & Development",
+        "mp": [
+          "B+",
+          "",
+          "",
+          ""
+        ],
+        "final": "",
+        "term": "S1"
+      },
+      {
+        "code": "287",
+        "name": "Intro to Robotics",
+        "mp": [
+          "",
+          "",
+          "",
+          ""
+        ],
+        "final": "",
+        "term": "S2"
+      },
+      {
+        "code": "",
+        "name": "Technology Lab",
+        "mp": [
+          "B",
+          "",
+          "",
+          ""
+        ],
+        "final": "",
+        "term": "FY"
+      },
+      {
+        "code": "580",
+        "name": "Math 08",
+        "mp": [
+          "B",
+          "",
+          "",
+          ""
+        ],
+        "final": "",
+        "term": "FY"
+      }
+    ],
+    "exclude_grades": [
+      6,
+      7
+    ],
+    "notes": "Technology Lab is deliberately unmatched; Spanish 8 deliberately omits school code; duplicate Math 08 should be merged."
+  }
+}

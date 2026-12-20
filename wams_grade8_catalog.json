@@ -1,0 +1,609 @@
+{
+  "schema_version": "1.0",
+  "school": "William Annin Middle School",
+  "school_year": "2026-2027",
+  "source": "WAMS Program of Studies 2026-2027.pdf",
+  "grade_scope": [
+    8
+  ],
+  "notes": [
+    "Proposed catalog schema for integration; adapt keys to the existing planner.",
+    "Course codes are strings. Null means the source does not publish a code.",
+    "Catalog IDs are application-generated and are not school-issued codes.",
+    "Suggested aliases are proposed matching aids, not official names. Use only in confirmed grade 8 context.",
+    "Support and multilingual offerings are optional and may serve multiple grades. Include only when actually recorded in grade 8.",
+    "Semester electives are possible offerings, not required transcript rows. Students select four choices and are scheduled for two.",
+    "Grade 8 history is for placement, not Ridge high-school GPA or earned graduation credits by default. Any documented district exception requires explicit handling.",
+    "Math progression notes below summarize WAMS guidance, not independently validated RHS eligibility rules."
+  ],
+  "courses": [
+    {
+      "catalog_id": "wams8_language_arts_08",
+      "school_course_code": "380",
+      "course_name": "LANGUAGE ARTS 08",
+      "grade_level": 8,
+      "category": "english_language_arts",
+      "planner_role": "placement",
+      "source_pages": [
+        8
+      ],
+      "suggested_aliases": [
+        "Language Arts 8",
+        "LA 8"
+      ],
+      "include_in_high_school_gpa": false,
+      "include_in_high_school_earned_credits": false
+    },
+    {
+      "catalog_id": "wams8_english_08",
+      "school_course_code": "480",
+      "course_name": "ENGLISH 08",
+      "grade_level": 8,
+      "category": "english_language_arts",
+      "planner_role": "placement",
+      "source_pages": [
+        8
+      ],
+      "suggested_aliases": [
+        "English 8"
+      ],
+      "include_in_high_school_gpa": false,
+      "include_in_high_school_earned_credits": false
+    },
+    {
+      "catalog_id": "wams8_math_08",
+      "school_course_code": "580",
+      "course_name": "MATH 08",
+      "grade_level": 8,
+      "category": "mathematics",
+      "planner_role": "placement",
+      "source_pages": [
+        10
+      ],
+      "suggested_aliases": [
+        "Math 8",
+        "Mathematics 8"
+      ],
+      "include_in_high_school_gpa": false,
+      "include_in_high_school_earned_credits": false
+    },
+    {
+      "catalog_id": "wams8_algebra_i_08",
+      "school_course_code": "581",
+      "course_name": "ALGEBRA I - 08",
+      "grade_level": 8,
+      "category": "mathematics",
+      "planner_role": "placement",
+      "source_pages": [
+        10,
+        11
+      ],
+      "suggested_aliases": [
+        "Algebra 1 - 08",
+        "Algebra I 8"
+      ],
+      "include_in_high_school_gpa": false,
+      "include_in_high_school_earned_credits": false
+    },
+    {
+      "catalog_id": "wams8_accelerated_algebra_i",
+      "school_course_code": "583",
+      "course_name": "ACCELERATED ALGEBRA I",
+      "grade_level": 8,
+      "category": "mathematics",
+      "planner_role": "placement",
+      "source_pages": [
+        10
+      ],
+      "suggested_aliases": [
+        "Accelerated Algebra 1",
+        "Accel Algebra I"
+      ],
+      "include_in_high_school_gpa": false,
+      "include_in_high_school_earned_credits": false
+    },
+    {
+      "catalog_id": "wams8_geometry_08",
+      "school_course_code": "584",
+      "course_name": "GEOMETRY 08",
+      "grade_level": 8,
+      "category": "mathematics",
+      "planner_role": "placement",
+      "source_pages": [
+        11
+      ],
+      "suggested_aliases": [
+        "Geometry 8"
+      ],
+      "include_in_high_school_gpa": false,
+      "include_in_high_school_earned_credits": false
+    },
+    {
+      "catalog_id": "wams8_science_08",
+      "school_course_code": "780",
+      "course_name": "SCIENCE 08",
+      "grade_level": 8,
+      "category": "science",
+      "planner_role": "placement",
+      "source_pages": [
+        12
+      ],
+      "suggested_aliases": [
+        "Science 8"
+      ],
+      "include_in_high_school_gpa": false,
+      "include_in_high_school_earned_credits": false
+    },
+    {
+      "catalog_id": "wams8_social_studies_08",
+      "school_course_code": "880",
+      "course_name": "SOCIAL STUDIES 08",
+      "grade_level": 8,
+      "category": "social_studies",
+      "planner_role": "placement",
+      "source_pages": [
+        14
+      ],
+      "suggested_aliases": [
+        "Social Studies 8"
+      ],
+      "include_in_high_school_gpa": false,
+      "include_in_high_school_earned_credits": false
+    },
+    {
+      "catalog_id": "wams8_french_08",
+      "school_course_code": "081",
+      "course_name": "FRENCH 08",
+      "grade_level": 8,
+      "category": "world_language",
+      "planner_role": "placement",
+      "source_pages": [
+        17,
+        18
+      ],
+      "suggested_aliases": [
+        "French 8"
+      ],
+      "include_in_high_school_gpa": false,
+      "include_in_high_school_earned_credits": false
+    },
+    {
+      "catalog_id": "wams8_italian_08",
+      "school_course_code": "082",
+      "course_name": "ITALIAN 08",
+      "grade_level": 8,
+      "category": "world_language",
+      "planner_role": "placement",
+      "source_pages": [
+        17,
+        18
+      ],
+      "suggested_aliases": [
+        "Italian 8"
+      ],
+      "include_in_high_school_gpa": false,
+      "include_in_high_school_earned_credits": false
+    },
+    {
+      "catalog_id": "wams8_latin_08",
+      "school_course_code": "083",
+      "course_name": "LATIN 08",
+      "grade_level": 8,
+      "category": "world_language",
+      "planner_role": "placement",
+      "source_pages": [
+        17,
+        18
+      ],
+      "suggested_aliases": [
+        "Latin 8"
+      ],
+      "include_in_high_school_gpa": false,
+      "include_in_high_school_earned_credits": false
+    },
+    {
+      "catalog_id": "wams8_spanish_08",
+      "school_course_code": "084",
+      "course_name": "SPANISH 08",
+      "grade_level": 8,
+      "category": "world_language",
+      "planner_role": "placement",
+      "source_pages": [
+        18
+      ],
+      "suggested_aliases": [
+        "Spanish 8"
+      ],
+      "include_in_high_school_gpa": false,
+      "include_in_high_school_earned_credits": false
+    },
+    {
+      "catalog_id": "wams8_spanish_1b",
+      "school_course_code": "084B",
+      "course_name": "SPANISH 1B",
+      "grade_level": 8,
+      "category": "world_language",
+      "planner_role": "placement",
+      "source_pages": [
+        18
+      ],
+      "suggested_aliases": [
+        "Spanish IB",
+        "Spanish 1 B"
+      ],
+      "include_in_high_school_gpa": false,
+      "include_in_high_school_earned_credits": false
+    },
+    {
+      "catalog_id": "wams8_art",
+      "school_course_code": "180",
+      "course_name": "ART",
+      "grade_level": 8,
+      "category": "semester_elective",
+      "planner_role": "history",
+      "source_pages": [
+        21
+      ],
+      "suggested_aliases": [
+        "Art 8"
+      ],
+      "include_in_high_school_gpa": false,
+      "include_in_high_school_earned_credits": false
+    },
+    {
+      "catalog_id": "wams8_dance_8",
+      "school_course_code": null,
+      "course_name": "DANCE 8",
+      "grade_level": 8,
+      "category": "semester_elective",
+      "planner_role": "history",
+      "source_pages": [
+        21
+      ],
+      "suggested_aliases": [
+        "Dance 08"
+      ],
+      "include_in_high_school_gpa": false,
+      "include_in_high_school_earned_credits": false
+    },
+    {
+      "catalog_id": "wams8_game_design",
+      "school_course_code": "277",
+      "course_name": "COMPUTER GAME DESIGN & DEVELOPMENT",
+      "grade_level": 8,
+      "category": "semester_elective",
+      "planner_role": "history",
+      "source_pages": [
+        21
+      ],
+      "suggested_aliases": [
+        "Computer Game Design and Development"
+      ],
+      "include_in_high_school_gpa": false,
+      "include_in_high_school_earned_credits": false
+    },
+    {
+      "catalog_id": "wams8_theater_8",
+      "school_course_code": null,
+      "course_name": "THEATER 8",
+      "grade_level": 8,
+      "category": "semester_elective",
+      "planner_role": "history",
+      "source_pages": [
+        21
+      ],
+      "suggested_aliases": [
+        "Theatre 8",
+        "Theater 08"
+      ],
+      "include_in_high_school_gpa": false,
+      "include_in_high_school_earned_credits": false
+    },
+    {
+      "catalog_id": "wams8_robotics",
+      "school_course_code": "287",
+      "course_name": "INTRO TO ROBOTICS",
+      "grade_level": 8,
+      "category": "semester_elective",
+      "planner_role": "history",
+      "source_pages": [
+        21
+      ],
+      "suggested_aliases": [
+        "Introduction to Robotics"
+      ],
+      "include_in_high_school_gpa": false,
+      "include_in_high_school_earned_credits": false
+    },
+    {
+      "catalog_id": "wams8_engineering_design",
+      "school_course_code": "290",
+      "course_name": "ENGINEERING DESIGN",
+      "grade_level": 8,
+      "category": "semester_elective",
+      "planner_role": "history",
+      "source_pages": [
+        22
+      ],
+      "suggested_aliases": [
+        "Tech Ed 2"
+      ],
+      "include_in_high_school_gpa": false,
+      "include_in_high_school_earned_credits": false
+    },
+    {
+      "catalog_id": "wams8_design_prototyping",
+      "school_course_code": "280",
+      "course_name": "DESIGN AND PROTOTYPING",
+      "grade_level": 8,
+      "category": "semester_elective",
+      "planner_role": "history",
+      "source_pages": [
+        22
+      ],
+      "suggested_aliases": [
+        "Design & Prototyping"
+      ],
+      "include_in_high_school_gpa": false,
+      "include_in_high_school_earned_credits": false
+    },
+    {
+      "catalog_id": "wams8_american_cuisine",
+      "school_course_code": "283A",
+      "course_name": "AMERICAN CUISINE",
+      "grade_level": 8,
+      "category": "semester_elective",
+      "planner_role": "history",
+      "source_pages": [
+        22
+      ],
+      "suggested_aliases": [],
+      "include_in_high_school_gpa": false,
+      "include_in_high_school_earned_credits": false
+    },
+    {
+      "catalog_id": "wams8_woodworking",
+      "school_course_code": "286",
+      "course_name": "INTRODUCTION TO WOODWORKING",
+      "grade_level": 8,
+      "category": "semester_elective",
+      "planner_role": "history",
+      "source_pages": [
+        22
+      ],
+      "suggested_aliases": [
+        "Intro to Woodworking"
+      ],
+      "include_in_high_school_gpa": false,
+      "include_in_high_school_earned_credits": false
+    },
+    {
+      "catalog_id": "wams8_chorus_08",
+      "school_course_code": "182",
+      "course_name": "CHORUS 08",
+      "grade_level": 8,
+      "category": "music",
+      "planner_role": "history",
+      "source_pages": [
+        23,
+        24
+      ],
+      "suggested_aliases": [
+        "Chorus 8"
+      ],
+      "include_in_high_school_gpa": false,
+      "include_in_high_school_earned_credits": false
+    },
+    {
+      "catalog_id": "wams8_band_08",
+      "school_course_code": "183",
+      "course_name": "BAND 08",
+      "grade_level": 8,
+      "category": "music",
+      "planner_role": "history",
+      "source_pages": [
+        23,
+        24
+      ],
+      "suggested_aliases": [
+        "Band 8"
+      ],
+      "include_in_high_school_gpa": false,
+      "include_in_high_school_earned_credits": false
+    },
+    {
+      "catalog_id": "wams8_orchestra_08",
+      "school_course_code": "184",
+      "course_name": "ORCHESTRA 08",
+      "grade_level": 8,
+      "category": "music",
+      "planner_role": "history",
+      "source_pages": [
+        24
+      ],
+      "suggested_aliases": [
+        "Orchestra 8"
+      ],
+      "include_in_high_school_gpa": false,
+      "include_in_high_school_earned_credits": false
+    },
+    {
+      "catalog_id": "wams8_pe_08",
+      "school_course_code": "685",
+      "course_name": "PHYSICAL EDUCATION 08",
+      "grade_level": 8,
+      "category": "health_physical_education",
+      "planner_role": "history",
+      "source_pages": [
+        24,
+        25
+      ],
+      "suggested_aliases": [
+        "PE 8",
+        "Physical Education 8"
+      ],
+      "include_in_high_school_gpa": false,
+      "include_in_high_school_earned_credits": false
+    },
+    {
+      "catalog_id": "wams8_health_08",
+      "school_course_code": "681",
+      "course_name": "HEALTH 08",
+      "grade_level": 8,
+      "category": "health_physical_education",
+      "planner_role": "history",
+      "source_pages": [
+        25
+      ],
+      "suggested_aliases": [
+        "Health 8"
+      ],
+      "include_in_high_school_gpa": false,
+      "include_in_high_school_earned_credits": false
+    },
+    {
+      "catalog_id": "wams8_literacy_support_08",
+      "school_course_code": "381",
+      "course_name": "LITERACY SUPPORT 08",
+      "grade_level": 8,
+      "category": "instructional_support",
+      "planner_role": "history",
+      "source_pages": [
+        25,
+        26
+      ],
+      "suggested_aliases": [
+        "Literacy Support 8"
+      ],
+      "include_in_high_school_gpa": false,
+      "include_in_high_school_earned_credits": false
+    },
+    {
+      "catalog_id": "wams8_math_support_08",
+      "school_course_code": "585",
+      "course_name": "MATH SUPPORT 08",
+      "grade_level": 8,
+      "category": "instructional_support",
+      "planner_role": "history",
+      "source_pages": [
+        26
+      ],
+      "suggested_aliases": [
+        "Math Support 8"
+      ],
+      "include_in_high_school_gpa": false,
+      "include_in_high_school_earned_credits": false
+    },
+    {
+      "catalog_id": "wams8_viking_academy_08",
+      "school_course_code": "598",
+      "course_name": "VIKING ACADEMY 08",
+      "grade_level": 8,
+      "category": "instructional_support",
+      "planner_role": "history",
+      "source_pages": [
+        26
+      ],
+      "suggested_aliases": [
+        "Viking Academy 8"
+      ],
+      "include_in_high_school_gpa": false,
+      "include_in_high_school_earned_credits": false
+    },
+    {
+      "catalog_id": "wams8_ell_a",
+      "school_course_code": "095A/100",
+      "course_name": "ELL A",
+      "grade_level": 8,
+      "category": "multilingual_support",
+      "planner_role": "history",
+      "source_pages": [
+        26
+      ],
+      "suggested_aliases": [
+        "ESL A"
+      ],
+      "include_in_high_school_gpa": false,
+      "include_in_high_school_earned_credits": false
+    },
+    {
+      "catalog_id": "wams8_ell_b",
+      "school_course_code": "095B/200",
+      "course_name": "ELL B",
+      "grade_level": 8,
+      "category": "multilingual_support",
+      "planner_role": "history",
+      "source_pages": [
+        26,
+        27
+      ],
+      "suggested_aliases": [
+        "ESL B"
+      ],
+      "include_in_high_school_gpa": false,
+      "include_in_high_school_earned_credits": false
+    },
+    {
+      "catalog_id": "wams8_ell_c",
+      "school_course_code": "095C/100",
+      "course_name": "ELL C",
+      "grade_level": 8,
+      "category": "multilingual_support",
+      "planner_role": "history",
+      "source_pages": [
+        27
+      ],
+      "suggested_aliases": [
+        "ESL C"
+      ],
+      "include_in_high_school_gpa": false,
+      "include_in_high_school_earned_credits": false
+    },
+    {
+      "catalog_id": "wams8_academic_support_ml",
+      "school_course_code": "096/100",
+      "course_name": "ACADEMIC SUPPORT FOR MLs - MULTILINGUAL LEARNERS",
+      "grade_level": 8,
+      "category": "multilingual_support",
+      "planner_role": "history",
+      "source_pages": [
+        27
+      ],
+      "suggested_aliases": [
+        "Academic Support for MLs"
+      ],
+      "include_in_high_school_gpa": false,
+      "include_in_high_school_earned_credits": false
+    }
+  ],
+  "wams_math_progression_notes": [
+    {
+      "code": "580",
+      "source_pages": [
+        10
+      ],
+      "guidance": "Prepares students for Algebra I in high school."
+    },
+    {
+      "code": "581",
+      "source_pages": [
+        11
+      ],
+      "guidance": "Final A or higher: may continue into Honors Geometry; C+ or higher: may continue into Geometry; C or lower: Algebra I in ninth grade."
+    },
+    {
+      "code": "583",
+      "source_pages": [
+        10
+      ],
+      "guidance": "Final B- or higher: may continue into Honors Geometry in ninth grade. Consult Ridge rules for lower grades."
+    },
+    {
+      "code": "584",
+      "source_pages": [
+        11
+      ],
+      "guidance": "Final B- or higher: may continue into Honors Algebra II; C+ or lower: Geometry or Honors Geometry in ninth grade."
+    }
+  ]
+}

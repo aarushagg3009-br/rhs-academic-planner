@@ -23,6 +23,7 @@ from transcript_analysis import (
     rhs_gpa, hs_credits, latest_completed_grade, remaining_credits,
     current_grade_level, planning_start_grade, classify_courses,
 )
+import wams_catalog
 
 load_dotenv()
 
@@ -180,6 +181,14 @@ class TranscriptEntry(BaseModel):
         default="completed",
         description="'completed' = final grade, earned credit; 'in_progress' = current course, interim grade, credit pending",
     )
+    mp_grades: list[str] = Field(
+        default_factory=list,
+        description="Marking-period / quarter grades, kept separate from the final grade",
+    )
+    provisional_grade: bool = Field(
+        default=False,
+        description="True when `grade` is a marking-period grade used for projected placement only (no final grade yet)",
+    )
 
     @field_validator("grade")
     @classmethod
@@ -279,6 +288,27 @@ def list_courses(
             "grade_levels": c.get("grade_levels", []),
         }
         for c in courses
+    ]
+
+
+@app.get("/courses/grade8", tags=["catalog"])
+def list_grade8_courses() -> list[dict]:
+    """
+    WAMS Grade-8 catalog for manual entry when a transcript row is Grade 8.
+    Each item carries the school course code (leading zeros preserved), the
+    canonical name, the Ridge placement code (null when none), and aliases.
+    """
+    return [
+        {
+            "course_code": g["wams_code"],          # school code, leading zeros kept
+            "name": g["name"],
+            "planner_code": g["planner_code"],      # Ridge placement code or null
+            "category": g["category"],
+            "role": g["role"],
+            "aliases": g["aliases"],
+            "grade_levels": [8],
+        }
+        for g in wams_catalog.grade8_courses()
     ]
 
 
@@ -432,20 +462,31 @@ def _match_code(name: str, rules: dict) -> str:
 
 
 _PARSE_PROMPT = (
-    "The attached document is a student transcript. "
+    "The attached document is a student transcript. Scan ALL pages. "
     "Extract ONLY the courses that are explicitly printed in this document — "
     "do NOT add any course that you do not see on the page.\n\n"
+    "Grade coverage: include every high-school record (grades 9–12). For a "
+    "middle-school transcript (e.g. William Annin / WAMS), include ONLY the "
+    "Grade 8 records — IGNORE all Grade 6 and Grade 7 records entirely.\n\n"
     "Return a JSON array. Each element must have exactly these fields:\n"
-    '  "course_code": the course code exactly as printed (e.g. "120H", "SCI8"). '
-    'If no code column exists or the cell is blank, use an empty string "",\n'
+    '  "course_code": the course code exactly as printed, PRESERVING LEADING '
+    'ZEROS (e.g. "120H", "581", "081", "084B"). If no code column exists or the '
+    'cell is blank, use an empty string "",\n'
     '  "name": the course name exactly as printed,\n'
-    '  "grade": the final grade exactly as printed — preserve the original value '
+    '  "grade": the FINAL grade exactly as printed — preserve the original value '
     '(letter grade such as "A", "B+", "C-", or a number such as "92"). '
-    'If the grade cell is blank or illegible, use an empty string "",\n'
+    'If no final grade is posted yet (course still in progress) or the cell is '
+    'blank or illegible, use an empty string "". Do NOT copy a marking-period '
+    'grade into this field,\n'
+    '  "mp_grades": an array of the marking-period / quarter grades exactly as '
+    'printed, in order (e.g. ["B-","","",""] when only MP1 is posted). Use an '
+    'empty string for each period with no grade. Use [] if the transcript shows '
+    'no marking-period columns,\n'
     '  "credits": the numeric credit value exactly as printed (e.g. 5.0, 2.5). '
     'Use null if credits are not shown,\n'
     '  "grade_level": the grade year shown in the transcript section header '
-    '(e.g. "9th Grade" → 9). Use the printed heading only — never guess from the course name,\n'
+    '(e.g. "9th Grade" → 9, "Grade 8" → 8). Use the printed heading only — never '
+    'guess from the course name,\n'
     '  "exam_taken": true only if an AP exam score is explicitly shown for this course.\n\n'
     "Return ONLY a valid JSON array with no markdown and no explanation."
 )
@@ -531,18 +572,63 @@ def parse_transcript(body: ParseTranscriptRequest) -> dict:
                 detail=f"Could not parse Claude response for '{f.name}': {exc}",
             )
 
-        # Code resolution: trust whatever code Claude read from the document.
-        # Only fall back to fuzzy name-matching when no code was printed at all.
-        _catalog_codes = {c["course_code"].upper() for c in _rules.get("courses", [])}
+        # Code resolution. Grade 9–12 keep existing high-school handling. Grade 8
+        # (middle school) is normalised against the WAMS catalog for placement;
+        # grades 6–7 are middle-school history we ignore.
         for c in courses:
-            printed_code = str(c.get("course_code", "") or "").strip().upper()
+            try:
+                gl = int(c.get("grade_level") or 0)
+            except (TypeError, ValueError):
+                gl = 0
+            printed_code = str(c.get("course_code", "") or "").strip()  # keep leading zeros
+
+            if 0 < gl <= 7:
+                c["_drop"] = True            # ignore Grade 6 / 7 records entirely
+                continue
+
+            if gl == 8:
+                norm = wams_catalog.normalize_record(printed_code, c.get("name", ""))
+                c["grade_level"] = 8
+                c["wams_code"] = norm["wams_code"] or printed_code
+                c["_wams_matched"] = norm["matched"]
+
+                # Marking-period grades are kept separate from the final grade.
+                # For a current (in-progress) Grade-8 course with no final grade,
+                # the most recent valid marking-period grade becomes a PROVISIONAL
+                # grade used for projected placement only — never a final grade.
+                mp = [str(g or "").strip().upper() for g in (c.get("mp_grades") or [])]
+                c["mp_grades"] = mp
+                final_grade = str(c.get("grade", "") or "").strip().upper()
+                if not final_grade and mp:
+                    provisional = next(
+                        (g for g in reversed(mp) if g in _VALID_GRADES), ""
+                    )
+                    if provisional:
+                        c["grade"] = provisional
+                        c["status"] = "in_progress"
+                        c["provisional_grade"] = True
+                if norm["matched"]:
+                    # Display the WAMS *school* course code (leading zeros kept);
+                    # placement is resolved from the planner code via the rules,
+                    # not inferred from the printed code alone. Unmapped courses
+                    # (e.g. Geometry 08, Italian) keep the WAMS code and are flagged.
+                    c["course_code"] = norm["wams_code"]
+                    c["planner_code"] = norm["planner_code"]
+                    c["name"] = norm["canonical_name"] or c.get("name", "")
+                    c["_wams_placement"] = bool(norm["planner_code"])
+                else:
+                    c["course_code"] = printed_code.upper()
+                    c["planner_code"] = None
+                continue
+
+            # High school (9–12): trust the printed code, else fuzzy name-match.
             if printed_code:
-                c["course_code"] = printed_code
+                c["course_code"] = printed_code.upper()
             else:
                 matched = _match_code(c.get("name", ""), _rules)
                 c["course_code"] = matched.upper() if matched else ""
 
-        all_courses.extend(courses)
+        all_courses.extend([c for c in courses if not c.get("_drop")])
 
     # ---------------------------------------------------------------------------
     # Validation pass — build warnings and determine transcript status
@@ -599,7 +685,7 @@ def parse_transcript(body: ParseTranscriptRequest) -> dict:
     })
     _REVIEW_TYPES = frozenset({
         "missing_grade","invalid_grade","no_code","unknown_code",
-        "exact_duplicate","f_credits_earned",
+        "exact_duplicate","f_credits_earned","unmatched_course","incomplete_grade",
     })
 
     warnings: list[dict] = []
@@ -658,7 +744,27 @@ def parse_transcript(body: ParseTranscriptRequest) -> dict:
         row_blocked = False
 
         # --- Code validation (runs regardless of grade validity) ---
-        if not code:
+        is_g8 = glevel == 8
+        if is_g8 and c.get("_wams_matched"):
+            # Recognised WAMS Grade-8 course. Flag (but keep) ones with no Ridge
+            # placement equivalent (e.g. Geometry 08, Italian) so the user knows
+            # they are history only.
+            if not c.get("_wams_placement"):
+                warnings.append({
+                    "type": "wams_no_placement",
+                    "message": f"Grade 8 \"{name}\" ({c.get('wams_code') or code}) has no Ridge placement equivalent.",
+                    "suggestion": "Kept as Grade-8 history; it does not unlock a specific Ridge course. Confirm with your counselor if placement should apply.",
+                })
+        elif is_g8:
+            # Unidentified Grade-8 record — never silently discarded. Keep it and
+            # ask the user to correct the mapping.
+            warnings.append({
+                "type": "unmatched_course",
+                "message": f"Grade 8 \"{name or '(no name)'}\" ({code or 'no code'}) did not match the WAMS Grade-8 catalog.",
+                "suggestion": "Pick the correct Grade-8 course from the suggestions in the table, or enter it as a custom course. It will not be used for placement until matched.",
+            })
+            # kept (not blocked) for manual correction
+        elif not code:
             sc = _suggest_ms_code(name)
             warnings.append({
                 "type": "no_code",
@@ -685,8 +791,9 @@ def parse_transcript(body: ParseTranscriptRequest) -> dict:
             # Unknown code is a soft warning — still include the course for manual fix
 
         # --- Grade validation (runs regardless of code validity) ---
-        if not grade and glevel == _max_gl and _max_gl >= 9:
-            # Blank grade in the latest HS year → currently in progress, not an error.
+        if not grade and glevel == _max_gl and _max_gl >= 8:
+            # Blank grade in the latest year (including a current Grade-8 student)
+            # → currently in progress, not a missing-grade error.
             c["status"] = "in_progress"
             warnings.append({
                 "type": "in_progress",
@@ -723,6 +830,30 @@ def parse_transcript(body: ParseTranscriptRequest) -> dict:
             })
             row_blocked = True
 
+        # --- Provisional (marking-period) grade note for in-progress Grade 8 ---
+        if c.get("provisional_grade"):
+            mp1 = next((g for g in (c.get("mp_grades") or []) if g), "")
+            warnings.append({
+                "type": "provisional_placement",
+                "message": f"\"{name}\" ({code}) has no final grade; using marking-period grade {mp1 or grade} for projected placement only.",
+                "suggestion": (
+                    "Grade 9 options that depend on this course are shown as projected "
+                    "and conditional. They are confirmed only when a final grade is posted."
+                ),
+            })
+        # --- Incomplete ('I') marking-period grade: flag, never treat as failing ---
+        if glevel == 8 and not grade and any(
+            str(g).strip().upper() == "I" for g in (c.get("mp_grades") or [])
+        ):
+            warnings.append({
+                "type": "incomplete_grade",
+                "message": f"\"{name}\" ({code or 'no code'}) shows an Incomplete (I) with no posted grade.",
+                "suggestion": (
+                    "An Incomplete is not a failing grade. It is kept as in-progress and "
+                    "excluded from placement until a grade is posted; confirm with your counselor."
+                ),
+            })
+
         if row_blocked:
             continue
 
@@ -744,8 +875,8 @@ def parse_transcript(body: ParseTranscriptRequest) -> dict:
                     ),
                 })
 
-        # --- Duplicate detection ---
-        if code in seen_codes:
+        # --- Duplicate detection (skip blank codes — unmatched rows aren't dups) ---
+        if code and code in seen_codes:
             if seen_codes[code] == grade:
                 warnings.append({
                     "type": "exact_duplicate",
@@ -767,7 +898,8 @@ def parse_transcript(body: ParseTranscriptRequest) -> dict:
                 })
             continue
 
-        seen_codes[code] = grade
+        if code:
+            seen_codes[code] = grade
         clean.append({**c, "course_code": code, "grade": grade})
 
     # --- Transcript status ---

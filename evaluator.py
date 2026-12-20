@@ -7,6 +7,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import wams_catalog
+
 # ---------------------------------------------------------------------------
 # Grade utilities
 # ---------------------------------------------------------------------------
@@ -118,7 +120,7 @@ class Transcript:
 # Friendly names for middle-school / synthetic codes that aren't in the catalog.
 _MS_CODE_NAMES = {
     "ALGEBRA_I_8": "8th-grade Algebra I", "MS-ALG-ACC": "Accelerated Algebra I",
-    "MS-ALG-REG": "8th-grade Algebra I", "MS-MTH": "Math 8",
+    "MS-ALG-REG": "8th-grade Algebra I", "MS-MTH": "Math 8", "MS-GEO-8": "8th-grade Geometry",
     "SCI8": "8th-grade Science", "ENG8": "8th-grade English", "LA8": "Language Arts 8",
     "SS8": "8th-grade Social Studies", "SPAN_8": "Spanish 8", "FR_8": "French 8",
     "LATIN_8": "Latin 8", "MS-SP8B": "Spanish 8B",
@@ -138,6 +140,13 @@ def _enrich_transcript(rules: dict, transcript: list[dict]) -> list[dict]:
     An ms_equivalent_min_gpa map on a course gates the mapping: the MS course
     only confers the RHS equivalent when its grade meets the threshold
     (e.g. regular 8th-grade Algebra I must be C+ to advance out of Algebra I).
+
+    Transcript rows may carry WAMS *school* course codes (e.g. "581", "084B"),
+    which are what the student sees and what we preserve for display. Those are
+    first translated to the planner's MS-equivalent code (581 -> ALGEBRA_I_8)
+    so prerequisites that reference planner codes resolve, then the planner code
+    is mapped on to the RHS course as usual. Placement is therefore driven by the
+    RHS rules, never inferred from the printed code alone.
     """
     ms_to_equiv: dict[str, str] = {}
     ms_min_gpa: dict[str, float] = {}
@@ -153,7 +162,18 @@ def _enrich_transcript(rules: dict, transcript: list[dict]) -> list[dict]:
 
     existing = {e.get("course_code", "").upper() for e in transcript}
     enriched = list(transcript)
-    for entry in transcript:
+
+    # Hop 0: WAMS school code -> planner MS code (e.g. 581 -> ALGEBRA_I_8).
+    # The printed WAMS code is kept; a synthetic planner-code row carrying the
+    # same grade is appended so planner-code prerequisites can resolve.
+    for entry in list(enriched):
+        planner = wams_catalog.planner_code(entry.get("course_code", ""))
+        if planner and planner.upper() not in existing:
+            enriched.append({**entry, "course_code": planner})
+            existing.add(planner.upper())
+
+    # Hop 1: planner / RHS-equivalent code -> RHS course (e.g. ALGEBRA_I_8 -> 3020).
+    for entry in list(enriched):
         ms = entry.get("course_code", "").upper()
         equiv = ms_to_equiv.get(ms)
         if not equiv or equiv.upper() in existing:

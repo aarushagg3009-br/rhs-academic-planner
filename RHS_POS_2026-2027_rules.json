@@ -1523,7 +1523,8 @@
         "ms_equivalent_alt": "MS-ALG-ACC",
         "ms_equivalent_alt3": "MS-ALG-REG",
         "ms_equivalent_min_gpa": {
-          "MS-ALG-REG": 2.3
+          "MS-ALG-REG": 2.3,
+          "ALGEBRA_I_8": 2.3
         }
       }
     },
@@ -1660,7 +1661,8 @@
         "fulfills": [
           "math",
           "geometry"
-        ]
+        ],
+        "ms_equivalent": "MS-GEO-8"
       }
     },
     {
