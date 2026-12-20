@@ -388,22 +388,34 @@ def recommend(profile: StudentProfile) -> dict:
     # Backend validation gate — never rely on the frontend alone. This pass:
     #  (QA-005) rejects negative credits and normalizes impossible credit
     #           overrides for recognized courses to their catalog value;
-    #  (QA-004) rejects conflicting duplicates (same course + grade year, two
-    #           different grades) and collapses exact duplicates so credits and
-    #           GPA are not double-counted. Distinct enrollments in different
-    #           grade years (legitimate repeats / credit recovery) are preserved.
+    #  (QA-008) zeroes credits for HS rows whose code is neither in the catalog
+    #           nor a supported synthetic PE/Health record, so unrecognized
+    #           courses never contribute arbitrary credits/GPA/graduation until
+    #           corrected to a recognized code (or explicitly validated);
+    #  (QA-004/009) collapses only EXACT duplicates and rejects conflicting
+    #           records (same course + grade year but a different grade, status
+    #           or credit value) rather than silently taking the first. Distinct
+    #           enrollments in other grade years (repeats / credit recovery) kept.
     def _glevel(e) -> int:
         try:
             return int(e.get("grade_level") or 0)
         except (TypeError, ValueError):
             return 0
 
-    _seen: dict[tuple[str, int], str] = {}
+    def _is_pe_health(code: str, name: str) -> bool:
+        c, n = code.upper(), (name or "").lower()
+        return (
+            c.startswith("PE") or c.startswith("HLTH") or c == "MS-PE"
+            or "physical education" in n or "health" in n
+        )
+
+    _seen: dict[tuple[str, int], tuple] = {}
     tx_dicts: list[dict] = []
     for e in raw_tx:
         code = str(e.get("course_code", "")).strip().upper()
         grade = str(e.get("grade", "")).strip().upper()
         glevel = _glevel(e)
+        status = str(e.get("status", "completed")).strip().lower()
         label = code or str(e.get("name", "") or "course")
 
         # --- Credit validation / normalization (QA-005) ---
@@ -424,20 +436,26 @@ def recommend(profile: StudentProfile) -> dict:
                 if cat_cr and crf > cat_cr:
                     e = {**e, "credits": cat_cr}
 
-        # --- Duplicate handling (QA-004) ---
+        # --- Unrecognized course codes earn nothing automatically (QA-008) ---
+        if glevel >= 9 and code and code not in _CATALOG_BY_CODE and not _is_pe_health(code, e.get("name", "")):
+            e = {**e, "credits": 0, "unrecognized_code": True}
+
+        # --- Duplicate / conflict handling (QA-004 / QA-009) ---
         if code:
             key = (code, glevel)
+            sig = (grade, status, e.get("credits"))
             if key in _seen:
-                if _seen[key] != grade:
+                if _seen[key] != sig:
                     raise HTTPException(
                         status_code=422,
                         detail=(
-                            f"Conflicting grades for course '{code}' in grade {glevel} "
-                            f"({_seen[key]} and {grade}). Resolve the conflict before generating a plan."
+                            f"Conflicting records for course '{code}' in grade {glevel}: the same "
+                            f"course and grade year appears with a different grade, status or credit "
+                            f"value. Resolve the conflict before generating a plan."
                         ),
                     )
                 continue  # exact duplicate — already counted once, skip
-            _seen[key] = grade
+            _seen[key] = sig
         tx_dicts.append(e)
 
     plan = build_multi_year_plan(

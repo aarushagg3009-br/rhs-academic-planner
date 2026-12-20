@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from evaluator import evaluate, _load, resolve_course_ref, Transcript, _enrich_transcript
+from transcript_analysis import earns_hs_credit, is_in_progress
 
 # ---------------------------------------------------------------------------
 # Config loading
@@ -749,6 +750,11 @@ def check_graduation(rules: dict, plan: dict, transcript: list[dict] | None = No
         grade = str(entry.get("grade", "")).strip().upper()
         if grade in _FAIL:
             continue  # failed course earns no credit toward requirements
+        # A COMPLETED course with a blank or invalid final grade earns nothing
+        # toward graduation (QA-010) — same rule as credit/GPA accounting.
+        # In-progress courses still count as projected fulfillment.
+        if not is_in_progress(entry) and not earns_hs_credit(entry):
+            continue
         code = str(entry.get("course_code", "")).upper()
         name = entry.get("name", "") or ""
         cr = entry.get("credits")

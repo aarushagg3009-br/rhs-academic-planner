@@ -1564,11 +1564,24 @@
       ],
       "duration": "full_year",
       "prerequisites": {
-        "type": "completed",
-        "course_codes": [
-          "3020"
-        ],
-        "label": "Algebra I"
+        "type": "any_of",
+        "conditions": [
+          {
+            "type": "min_grade",
+            "course_codes": [
+              "ALGEBRA_I_8"
+            ],
+            "min_gpa": 2.3,
+            "label": "C+"
+          },
+          {
+            "type": "completed",
+            "course_codes": [
+              "3020"
+            ],
+            "label": "Algebra I"
+          }
+        ]
       },
       "constraints": {
         "fulfills": [
@@ -1769,18 +1782,32 @@
         "type": "any_of",
         "conditions": [
           {
-            "type": "min_grade_group",
-            "group": "geometry_or_higher",
-            "min_gpa": 2.7,
-            "label": "B- in Honors Geometry (or A+ in CP Geometry)"
-          },
-          {
             "type": "min_grade",
             "course_codes": [
               "MS-GEO-8"
             ],
             "min_gpa": 2.7,
             "label": "B-"
+          },
+          {
+            "type": "min_grade",
+            "course_codes": [
+              "304H"
+            ],
+            "min_gpa": 2.7,
+            "label": "B-"
+          },
+          {
+            "type": "min_grade",
+            "course_codes": [
+              "3040"
+            ],
+            "min_gpa": 4.3,
+            "label": "A+"
+          },
+          {
+            "type": "counselor_verification",
+            "label": "a proficiency assessment score of 90% or above"
           }
         ]
       },

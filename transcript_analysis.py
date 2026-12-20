@@ -94,6 +94,20 @@ def is_in_progress(course: dict) -> bool:
     return str(course.get("status", "completed")).lower() == "in_progress"
 
 
+_EARNING_PASS = {"P", "PASS"}
+
+def earns_hs_credit(course: dict) -> bool:
+    """
+    True when a COMPLETED course earns HS credit toward credits/GPA/graduation:
+    it must carry a valid, non-failing final grade (a recognized letter grade or
+    an explicit Pass). A blank or unrecognized final grade earns nothing.
+    Callers handle in-progress status separately (credit pending, not yet earned).
+    Shared by hs_credits() and the graduation check so the rule stays consistent.
+    """
+    grade = str(course.get("grade", "")).strip().upper()
+    return (grade in _CP_POINTS and grade not in _FAILING) or grade in _EARNING_PASS
+
+
 def hs_credits(courses: list[dict]) -> dict:
     """
     Return HS credit totals, distinguishing completed from in-progress work.
@@ -111,12 +125,10 @@ def hs_credits(courses: list[dict]) -> dict:
         if is_in_progress(c):
             in_prog += cr
             continue  # in-progress credits are not yet earned
-        grade = str(c.get("grade", "")).strip().upper()
         # A completed course earns credit only with a valid, non-failing final
         # grade (a recognized letter grade or an explicit Pass). A blank or
         # unrecognized final grade earns nothing (QA-006).
-        earns = (grade in _CP_POINTS and grade not in _FAILING) or grade in {"P", "PASS"}
-        if earns:
+        if earns_hs_credit(c):
             earned += cr
     return {
         "attempted": round(attempted, 2),

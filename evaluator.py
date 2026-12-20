@@ -280,6 +280,13 @@ def _eval_node(
         names = _codes_to_names(codes, rules)
         return False, [f"Must have taken the AP exam for: {', '.join(names)}"]
 
+    if t == "counselor_verification":
+        # An alternative qualification the engine cannot confirm on its own
+        # (e.g. a proficiency-assessment score). Never auto-satisfied — it is
+        # surfaced in the description as requiring counselor verification.
+        label = node.get("label", "counselor verification")
+        return False, [f"{label} — requires counselor verification"]
+
     if t == "all_of":
         all_reasons: list[str] = []
         for child in node.get("conditions", []):
@@ -355,6 +362,8 @@ def _prereq_summary(node: dict, rules: dict) -> str:
     if t == "exam_taken":
         names = _codes_to_names(node.get("course_codes", []), rules)
         return f"AP exam taken for {' or '.join(names)}"
+    if t == "counselor_verification":
+        return f"{node.get('label', 'counselor verification')} (requires counselor verification)"
     if t == "all_of":
         parts = [s for s in (_prereq_summary(c, rules) for c in node.get("conditions", [])) if s and s != "None"]
         return " and ".join(parts) if parts else "None"
