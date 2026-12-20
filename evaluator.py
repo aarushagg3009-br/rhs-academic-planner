@@ -115,9 +115,18 @@ class Transcript:
 # Prerequisite node evaluation (recursive)
 # ---------------------------------------------------------------------------
 
+# Friendly names for middle-school / synthetic codes that aren't in the catalog.
+_MS_CODE_NAMES = {
+    "ALGEBRA_I_8": "8th-grade Algebra I", "MS-ALG-ACC": "Accelerated Algebra I",
+    "MS-ALG-REG": "8th-grade Algebra I", "MS-MTH": "Math 8",
+    "SCI8": "8th-grade Science", "ENG8": "8th-grade English", "LA8": "Language Arts 8",
+    "SS8": "8th-grade Social Studies", "SPAN_8": "Spanish 8", "FR_8": "French 8",
+    "LATIN_8": "Latin 8", "MS-SP8B": "Spanish 8B",
+}
+
 def _codes_to_names(codes: list[str], rules: dict) -> list[str]:
     code_map = {c["course_code"]: c.get("name", c["course_code"]) for c in rules.get("courses", [])}
-    return [code_map.get(code, code) for code in codes]
+    return [code_map.get(code) or _MS_CODE_NAMES.get(code, code) for code in codes]
 
 
 def _enrich_transcript(rules: dict, transcript: list[dict]) -> list[dict]:
@@ -295,6 +304,46 @@ def _prereq_referenced_codes(node: dict, rules: dict) -> set[str]:
     return codes
 
 
+def _prereq_summary(node: dict, rules: dict) -> str:
+    """Plain-language description of a prerequisite tree, independent of whether
+    the student currently meets it (so it displays even for eligible courses)."""
+    t = node.get("type", "none")
+    if t == "none":
+        return "None"
+    if t == "grade_level":
+        return ""   # grade-availability, not a prerequisite
+    if t == "min_grade":
+        label = node.get("label", "a passing grade")
+        names = _codes_to_names(node.get("course_codes", []), rules)
+        return f"{label} or better in {' or '.join(names)}"
+    if t == "min_grade_group":
+        label = node.get("label", "a passing grade")
+        gl = node.get("group_label", node.get("group", "").replace("_", " "))
+        return f"{label} or better in {gl}"
+    if t == "completed":
+        names = _codes_to_names(node.get("course_codes", []), rules)
+        return f"Completed {' or '.join(names)}"
+    if t == "completed_group":
+        gl = node.get("group_label", node.get("group", "").replace("_", " "))
+        return f"Completed {gl}"
+    if t in ("concurrent", "concurrent_group"):
+        gl = node.get("group_label") or ", ".join(_codes_to_names(node.get("course_codes", []), rules)) \
+            or node.get("group", "").replace("_", " ")
+        return f"Concurrent enrollment in {gl}"
+    if t == "cumulative_gpa":
+        return f"Cumulative GPA of {node.get('min_gpa', 0):.1f}+"
+    if t == "exam_taken":
+        names = _codes_to_names(node.get("course_codes", []), rules)
+        return f"AP exam taken for {' or '.join(names)}"
+    if t == "all_of":
+        parts = [s for s in (_prereq_summary(c, rules) for c in node.get("conditions", [])) if s and s != "None"]
+        return " and ".join(parts) if parts else "None"
+    if t == "any_of":
+        parts = [s for s in (_prereq_summary(c, rules) for c in node.get("conditions", [])) if s and s != "None"]
+        return " or ".join(parts) if parts else "None"
+    return ""
+
+
 def _collect_coreqs(node: dict, rules: dict) -> list[str]:
     """Walk prereq tree and return all concurrent-enrollment requirements as strings."""
     result: list[str] = []
@@ -469,4 +518,5 @@ def evaluate(
         "warnings": warnings,
         "corequisites": corequisites,
         "constraints": constraints,
+        "prereq_summary": _prereq_summary(prereq_node, rules),
     }

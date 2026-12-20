@@ -50,6 +50,7 @@ class CourseRecommendation:
     corequisites: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     constraints: dict = field(default_factory=dict)
+    prereq_summary: str = ""
 
     def to_dict(self) -> dict:
         return {
@@ -67,6 +68,7 @@ class CourseRecommendation:
             "corequisites": self.corequisites,
             "warnings": self.warnings,
             "constraints": self.constraints,
+            "prereq_summary": self.prereq_summary,
         }
 
 
@@ -533,6 +535,7 @@ def build_slate(
             corequisites=eval_result["corequisites"],
             warnings=eval_result["warnings"],
             constraints=eval_result["constraints"],
+            prereq_summary=eval_result.get("prereq_summary", ""),
         )
         results[slot].append(rec)
 

@@ -1236,7 +1236,7 @@
 
         if (!res.ok) {
           const body = await res.json().catch(() => ({}));
-          throw new Error(body.detail || `Server error ${res.status}`);
+          throw new Error(errText(body, res.status));
         }
 
         const data = await res.json();
@@ -1569,7 +1569,7 @@
       });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
-        throw new Error(body.detail || `Server returned ${res.status}`);
+        throw new Error(errText(body, res.status));
       }
       return res.json();
     }
@@ -1655,9 +1655,24 @@
 
   function showErr(msg) {
     document.getElementById('err-box').innerHTML =
-      `<div class="alert alert-err">&#9888;&nbsp;<span>${msg}</span></div>`;
+      `<div class="alert alert-err">&#9888;&nbsp;<span>${msg || 'Something went wrong. Please check your transcript entries and try again.'}</span></div>`;
   }
   function clearErr() { document.getElementById('err-box').innerHTML = ''; }
+
+  // Turn any error body into a readable sentence. FastAPI validation errors
+  // return `detail` as an array of {loc, msg}; a plain HTTPException returns a
+  // string. Never produce an empty / "[object Object]" message.
+  function errText(body, status) {
+    const d = body && body.detail;
+    if (typeof d === 'string' && d.trim()) return d;
+    if (Array.isArray(d) && d.length) {
+      return d.map(e => {
+        const field = Array.isArray(e.loc) ? e.loc[e.loc.length-1] : '';
+        return `${field ? field+': ' : ''}${e.msg || 'invalid value'}`;
+      }).join('; ');
+    }
+    return `Server returned ${status || 'an error'}. Please check your transcript entries and try again.`;
+  }
 
   // ── Render results ─────────────────────────────────────────────────────────
   function switchPathway(pw) {
@@ -1910,9 +1925,11 @@
     const c = courses[pick];
     const statusTxt = c.conditional ? 'Conditionally eligible' : 'Eligible';
     const statusCol = c.conditional ? 'var(--gold-dark)' : 'var(--green)';
-    // Actual prerequisite minimum (if the course lists one) vs the recommended
-    // college-readiness target grade — shown as separate rows, not conflated.
-    const threshold = (c.blocking_reasons||[]).find(r=>/need|or better/i.test(r)) || 'No minimum prerequisite grade';
+    // Actual prerequisite (from the course definition, shown even when met) vs
+    // the recommended college-readiness target grade — kept as separate rows.
+    const threshold = (c.prereq_summary && c.prereq_summary !== 'None')
+      ? c.prereq_summary
+      : ((c.blocking_reasons||[]).find(r=>/need|or better/i.test(r)) || 'No prerequisite');
     const interim = (c.warnings||[]).find(w=>/in-progress|provisional/i.test(w));
     const concurrent = (c.corequisites||[]).join('; ') || (c.warnings||[]).find(w=>/concurrent/i.test(w)) || '';
 
@@ -1931,7 +1948,7 @@
       <div>
         <div class="md-attr"><span class="k">Status</span><span class="v" style="color:${statusCol}">${statusTxt}</span></div>
         <div class="md-attr"><span class="k">Level</span><span class="v">${esc(c.level||'—')}</span></div>
-        <div class="md-attr"><span class="k">Grade threshold</span><span class="v">${esc(threshold)}</span></div>
+        <div class="md-attr"><span class="k">Prerequisite</span><span class="v">${esc(threshold)}</span></div>
         ${c.suggested_grade?`<div class="md-attr"><span class="k">Target grade</span><span class="v">${esc(c.suggested_grade)}</span></div>`:''}
         <div class="md-attr"><span class="k">Credit value</span><span class="v">${c.credits||5} credits</span></div>
         ${c.constraints?.requires_study_hall?`<div class="md-note">&#9888; Requires a free Study Hall period in your schedule.</div>`:''}
