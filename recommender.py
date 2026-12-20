@@ -865,14 +865,28 @@ def check_graduation(rules: dict, plan: dict, transcript: list[dict] | None = No
         "note": f"{vpa_earned:.0f} / {vpa_req:.0f} credits (completed + projected)",
     })
 
-    # Career Education — 5 credits
+    # Career Education — 5 credits (Financial Literacy tracked separately below)
     ce_req = float(grad.get("career_education_21c", {}).get("min_credits", 5))
-    ce_earned = credits_by_cat.get("career_education_21c", 0) + credits_by_cat.get("financial_literacy", 0)
+    ce_earned = credits_by_cat.get("career_education_21c", 0)
     results.append({
         "requirement": "Career Education",
         "status": _status(ce_earned, ce_req),
         "earned": ce_earned, "required": ce_req,
         "note": f"{ce_earned:.0f} / {ce_req:.0f} credits (completed + projected)",
+    })
+
+    # Financial Literacy — 2.5 credits, shown as its own requirement (IMP-03)
+    fl_req = float(grad.get("financial_literacy", {}).get("min_credits", 2.5))
+    fl_earned = credits_by_cat.get("financial_literacy", 0)
+    results.append({
+        "requirement": "Financial Literacy",
+        "status": _status(fl_earned, fl_req),
+        "earned": fl_earned, "required": fl_req,
+        "note": (
+            f"{fl_earned:.1f} / {fl_req:.1f} credits (completed + projected)"
+            if fl_earned == 0 else
+            f"{fl_earned:.1f} / {fl_req:.1f} credits — requirement met"
+        ) if fl_earned >= fl_req else f"{fl_earned:.1f} / {fl_req:.1f} credits — reserve 6101 or Honors Personal Finance",
     })
 
     # PE / Health — mandatory every year. 3.75 min earned/year × 4 = 15 min;

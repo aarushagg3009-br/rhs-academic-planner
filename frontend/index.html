@@ -15,8 +15,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    [data-lucide] { width:18px; height:18px; stroke-width:2; vertical-align:middle; display:inline-block; }
+    .svg-ic { width:18px; height:18px; stroke-width:2; }
 
     :root {
       /* Design system: forest green #064E3B, gold #D4AF37, off-white #F8FAFC.
@@ -38,9 +41,9 @@
       --g100: #f1f5f4;
       --g200: #e4eae7;
       --g300: #cfdad4;
-      --g400: #94a39c;
-      --g500: #64736c;
-      --g700: #374b42;
+      --g400: #7a8a82;
+      --g500: #556760;
+      --g700: #33473e;
       --g900: #0f2219;
       --r: 12px;
       --sh: 0 1px 3px rgba(6,40,28,.07), 0 1px 2px rgba(6,40,28,.04);
@@ -611,7 +614,7 @@
       display: flex; flex-direction: column; gap: 4px;
     }
     .sidebar .sb-brand { display:flex; align-items:center; gap:9px; font-weight:700; font-size:15px; padding: 6px 8px 18px; }
-    .sidebar .sb-brand::before { content:"\1F393"; font-size:18px; }
+    .sidebar .sb-brand [data-lucide] { color:var(--gold); width:20px; height:20px; }
     .sb-link {
       display:flex; align-items:center; gap:11px; padding: 10px 12px; border-radius: 9px;
       font-size: 14px; color: #cfe3d7; cursor: pointer; transition: background .12s, color .12s; border:none; background:none; width:100%; text-align:left;
@@ -705,12 +708,12 @@
 <div id="shell">
   <!-- ── Sidebar (desktop) ── -->
   <aside class="sidebar" id="sidebar">
-    <div class="sb-brand">Academic&nbsp;Planner</div>
-    <button class="sb-link active" data-nav="welcome"    onclick="navTo('welcome')"><span class="sb-ic">&#127968;</span> Home</button>
-    <button class="sb-link"        data-nav="plan"       onclick="navTo('plan')"><span class="sb-ic">&#128197;</span> My Plan</button>
-    <button class="sb-link"        data-nav="transcript" onclick="navTo('transcript')"><span class="sb-ic">&#128196;</span> Transcript</button>
-    <button class="sb-link"        data-nav="graduation" onclick="navTo('graduation')"><span class="sb-ic">&#128202;</span> Progress</button>
-    <button class="sb-link"        data-nav="profile"    onclick="navTo('profile')"><span class="sb-ic">&#128100;</span> Profile</button>
+    <div class="sb-brand"><i data-lucide="graduation-cap"></i> Academic&nbsp;Planner</div>
+    <button class="sb-link active" data-nav="welcome"    onclick="navTo('welcome')"><i data-lucide="home"></i> Home</button>
+    <button class="sb-link"        data-nav="plan"       onclick="navTo('plan')"><i data-lucide="calendar-check"></i> My Plan</button>
+    <button class="sb-link"        data-nav="transcript" onclick="navTo('transcript')"><i data-lucide="file-text"></i> Transcript</button>
+    <button class="sb-link"        data-nav="graduation" onclick="navTo('graduation')"><i data-lucide="bar-chart-3"></i> Progress</button>
+    <button class="sb-link"        data-nav="profile"    onclick="navTo('profile')"><i data-lucide="user"></i> Profile</button>
     <div class="sb-foot">Independent student-built tool.<br>Review plans with your counselor.</div>
   </aside>
 
@@ -720,7 +723,7 @@
       <span class="tb-logo">Academic Planner</span>
       <span class="tb-badge">2026–2027 Catalog</span>
       <span class="tb-spacer"></span>
-      <span class="tb-user"><span>&#128100;</span> Student</span>
+      <span class="tb-user"><i data-lucide="user" style="width:16px;height:16px;"></i> Student</span>
     </header>
 
     <div class="view-area">
@@ -740,7 +743,7 @@
           <button class="btn btn-primary" onclick="navTo('profile')">Create my academic plan &nbsp;&#8594;</button>
           <button class="btn btn-secondary" onclick="startSample()">Try a sample transcript</button>
         </div>
-        <div class="welcome-note">&#9432;&nbsp; <strong>Independent student project</strong> · Not an official school website. Nothing you enter is stored — it is used only in your session and discarded when you leave.</div>
+        <div class="welcome-note" style="display:flex;gap:8px;align-items:flex-start;"><i data-lucide="info" style="width:16px;height:16px;flex-shrink:0;margin-top:1px;"></i><span><strong>Independent student project</strong> · Not an official school website. Nothing you enter is stored — it is used only in your session and discarded when you leave.</span></div>
       </div>
     </section>
 
@@ -979,14 +982,25 @@
 
 <!-- ── Mobile bottom navigation ── -->
 <nav class="bottom-nav" id="bottom-nav">
-  <button class="bn-item active" data-nav="welcome"    onclick="navTo('welcome')"><span>&#127968;</span>Home</button>
-  <button class="bn-item"        data-nav="plan"       onclick="navTo('plan')"><span>&#128197;</span>My Plan</button>
-  <button class="bn-item"        data-nav="graduation" onclick="navTo('graduation')"><span>&#128202;</span>Progress</button>
-  <button class="bn-item"        data-nav="profile"    onclick="navTo('profile')"><span>&#128100;</span>Profile</button>
+  <button class="bn-item active" data-nav="welcome"    onclick="navTo('welcome')"><i data-lucide="home"></i>Home</button>
+  <button class="bn-item"        data-nav="plan"       onclick="navTo('plan')"><i data-lucide="calendar-check"></i>My Plan</button>
+  <button class="bn-item"        data-nav="graduation" onclick="navTo('graduation')"><i data-lucide="bar-chart-3"></i>Progress</button>
+  <button class="bn-item"        data-nav="profile"    onclick="navTo('profile')"><i data-lucide="user"></i>Profile</button>
 </nav>
 
 <script>
   const API = '';
+
+  // Render any <i data-lucide> icons added since the last call (safe no-op if
+  // the Lucide script hasn't loaded yet).
+  function refreshIcons() { try { window.lucide && window.lucide.createIcons(); } catch(_){} }
+  refreshIcons();
+
+  // Keep the sidebar + bottom-nav highlight in sync with the current section.
+  function setActiveNav(dest) {
+    document.querySelectorAll('[data-nav]').forEach(b =>
+      b.classList.toggle('active', b.dataset.nav === dest));
+  }
 
   // ── View router ────────────────────────────────────────────────────────────
   // 'welcome' shows the hero; every other destination shows the build/results
@@ -1001,9 +1015,7 @@
     const welcome = document.getElementById('view-welcome');
     const wrap = document.querySelector('.wrap');
     document.getElementById('sidebar').classList.remove('open');
-    // Highlight nav items (sidebar + bottom nav)
-    document.querySelectorAll('[data-nav]').forEach(b =>
-      b.classList.toggle('active', b.dataset.nav === dest));
+    setActiveNav(dest);
 
     if (dest === 'welcome') {
       welcome.classList.add('active');
@@ -1726,6 +1738,7 @@
     const el = document.getElementById('results');
     el.style.display = 'block';
     el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setActiveNav('plan');   // generating a plan lands you on "My Plan"
 
     // Reset and show feedback form
     selectedRating = 0;
@@ -1765,9 +1778,9 @@
     const gpa = ta.rhs_gpa_provisional?.weighted ?? ta.rhs_gpa?.weighted;
     const stats = (earned != null) ? `
       <div class="dash-stats">
-        <div class="stat-card"><div class="stat-ic">&#127891;</div><div><div class="stat-val">${earned}</div><div class="stat-lbl">earned credits</div></div></div>
-        <div class="stat-card"><div class="stat-ic" style="background:var(--amber-light);color:#92400e;">&#9203;</div><div><div class="stat-val">${pending||0}</div><div class="stat-lbl">pending credits</div></div></div>
-        <div class="stat-card"><div class="stat-ic" style="background:var(--gold-light);color:var(--gold-dark);">&#128200;</div><div><div class="stat-val">${gpa ?? '—'}</div><div class="stat-lbl">${ta.has_in_progress_courses?'estimated':'weighted'} GPA</div></div></div>
+        <div class="stat-card"><div class="stat-ic"><i data-lucide="graduation-cap"></i></div><div><div class="stat-val">${earned}</div><div class="stat-lbl">earned credits</div></div></div>
+        <div class="stat-card"><div class="stat-ic" style="background:var(--amber-light);color:#92400e;"><i data-lucide="clock"></i></div><div><div class="stat-val">${pending||0}</div><div class="stat-lbl">pending credits</div></div></div>
+        <div class="stat-card"><div class="stat-ic" style="background:var(--gold-light);color:var(--gold-dark);"><i data-lucide="trending-up"></i></div><div><div class="stat-val">${gpa ?? '—'}</div><div class="stat-lbl">${ta.has_in_progress_courses?'estimated':'weighted'} GPA</div></div></div>
       </div>` : '';
 
     // ── Unmet-requirement banner ──
@@ -1809,6 +1822,7 @@
       : '';
 
     el.innerHTML = stats + banner + `<div class="plan-list">${rows}</div>` + yearNote;
+    refreshIcons();
   }
 
   // ── Graduation progress page ──────────────────────────────────────────────
@@ -1846,7 +1860,7 @@
 
     el.innerHTML = `
       <div class="gp-head">
-        <div class="gp-title">&#127891; Graduation progress</div>
+        <div class="gp-title"><i data-lucide="graduation-cap"></i> Graduation progress</div>
         <button class="gp-export" onclick="window.print()">&#128229; Export plan</button>
       </div>
       <div class="gp-sub">${earned} of ${total} credits earned${pending?` &nbsp;+&nbsp; ${pending} pending`:''} &nbsp;·&nbsp; ${remaining} remaining after pending</div>
@@ -1869,6 +1883,7 @@
           ${actions}
         </div>
       </div>`;
+    refreshIcons();
   }
 
   // ── Course detail modal ───────────────────────────────────────────────────
