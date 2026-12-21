@@ -223,6 +223,10 @@ def _eval_node(
     if t == "none":
         return True, []
 
+    if t == "not_automated":
+        label = node.get("label", "this course")
+        return False, [f"Prerequisites for {label} are not automated — confirm eligibility with counselor"]
+
     if t == "grade_level":
         lo, hi = node.get("min", 9), node.get("max", 12)
         if lo <= student_grade <= hi:
@@ -388,6 +392,8 @@ def _prereq_summary(node: dict, rules: dict) -> str:
     t = node.get("type", "none")
     if t == "none":
         return "None"
+    if t == "not_automated":
+        return "Prerequisite grade not verified — confirm with counselor"
     if t == "grade_level":
         return ""   # grade-availability, not a prerequisite
     if t == "min_grade":
@@ -457,6 +463,7 @@ def evaluate(
     course_code: str,
     student_grade: int,
     current_schedule: list[str] | None = None,
+    school_year_start: int | None = None,
 ) -> dict:
     """
     Evaluate whether a student is eligible for *course_code* in *student_grade*.
@@ -482,15 +489,14 @@ def evaluate(
       corequisites     : list[str]  — concurrent enrollment requirements
       constraints      : dict       — scheduling flags
     """
-    # Exclude future-year completed records: a course whose grade_level exceeds the
-    # student's entering grade cannot have been completed and must not satisfy prereqs.
-    _FAIL = {"E", "F"}
+    # Exclude records for grade years beyond the student's entering grade — they
+    # cannot have been completed and must not satisfy prerequisites or earn credit.
+    # This applies regardless of status: a future-year in-progress record is not
+    # a legitimate current-year course (grade_level == student_grade) and must
+    # not unlock courses the student hasn't yet earned the right to take.
     effective_transcript = [
         e for e in transcript
-        if not (
-            int(e.get("grade_level") or 0) > student_grade
-            and str(e.get("status", "completed")).lower() != "in_progress"
-        )
+        if int(e.get("grade_level") or 0) <= student_grade
     ]
     tx = Transcript(_enrich_transcript(rules, effective_transcript))
     course_map = {c["course_code"]: c for c in rules.get("courses", [])}
@@ -589,16 +595,27 @@ def evaluate(
     biannual_parity = raw.get("biannual_parity")
     if biannual_parity:
         constraints["biannual_parity"] = biannual_parity
-        warnings.append(
-            f"Biannual course (runs {biannual_parity} school-year starts) — "
-            "confirm availability with counselor"
-        )
+        if school_year_start is not None:
+            # Anchor: 2026 = A year (even). even parity → available in even-start years.
+            is_even_start = school_year_start % 2 == 0
+            offered = (biannual_parity == "even") == is_even_start
+            if not offered:
+                reasons.append(
+                    f"Not offered this school year ({school_year_start}–{school_year_start+1}); "
+                    f"available in {'even' if biannual_parity == 'even' else 'odd'}-year starts "
+                    f"(e.g. {school_year_start + 1}–{school_year_start + 2})"
+                )
+        else:
+            warnings.append(
+                f"Biannual course (runs {biannual_parity} school-year starts) — "
+                "confirm availability with counselor"
+            )
 
     eligible = (
         grade_level_ok
         and prereqs_met
         and not already_passed
-        and not any("Grade 9" in r for r in reasons)
+        and not reasons  # covers AP-grade-9 block, rotation-parity block, and any other reason
     )
 
     return {
@@ -613,4 +630,6 @@ def evaluate(
         "corequisites": corequisites,
         "constraints": constraints,
         "prereq_summary": _prereq_summary(prereq_node, rules),
+        "validation_tier": course.get("validation_tier", "full"),
+        "recommendation_mode": course.get("recommendation_mode", "preserve_existing"),
     }

@@ -166,11 +166,17 @@ def rhs_gpa(courses: list[dict], include_in_progress: bool = False) -> dict:
     denom = 0.0
     w_qp = 0.0
     u_qp = 0.0
+    has_unresolved_level = False
     for c in _hs_courses(courses):
         if _is_pe(c) or _is_pass_fail(c):
             continue
         if is_in_progress(c) and not include_in_progress:
             continue  # exclude in-progress from the official estimate
+        # Course with explicitly unresolved CP/AP level cannot be safely weighted.
+        # Exclude it and flag the GPA as incomplete rather than silently assuming CP.
+        if c.get("level_unresolved"):
+            has_unresolved_level = True
+            continue
         grade = str(c.get("grade", "")).strip().upper()
         if grade not in _CP_POINTS:
             continue  # unrecognised grade — skip (validated elsewhere)
@@ -189,14 +195,19 @@ def rhs_gpa(courses: list[dict], include_in_progress: bool = False) -> dict:
         return {
             "weighted": None, "unweighted": None, "denominator": 0.0,
             "weighted_quality_points": 0.0, "unweighted_quality_points": 0.0,
+            "gpa_incomplete": has_unresolved_level,
         }
-    return {
+    result = {
         "weighted": round(w_qp / denom, 3),
         "unweighted": round(u_qp / denom, 3),
         "denominator": round(denom, 2),
         "weighted_quality_points": round(w_qp, 2),
         "unweighted_quality_points": round(u_qp, 2),
+        "gpa_incomplete": has_unresolved_level,
     }
+    if has_unresolved_level:
+        result["weighted"] = None  # cannot certify weighted GPA with unresolved course levels
+    return result
 
 
 def course_level(course: dict) -> str:

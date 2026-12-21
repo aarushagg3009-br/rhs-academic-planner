@@ -13,10 +13,14 @@ from recommender import check_graduation
 # ---------------------------------------------------------------------------
 # Shared helpers
 # ---------------------------------------------------------------------------
-# A synthetically valid minimal PDF: header + one object + %%EOF.
-# Passes structural PDF validation without requiring real content.
-_MIN_PDF = b"%PDF-1.0\n1 0 obj\n<</Type/Catalog>>\nendobj\n%%EOF\n"
-_MIN_PDF_B64 = base64.b64encode(_MIN_PDF).decode()
+# Genuinely valid synthetic PDF accepted by pypdf: header + xref + startxref + %%EOF.
+# Same fixture as test_findings_5.py _VALID_PDF_B64 (confirmed by pypdf.PdfReader).
+_MIN_PDF_B64 = (
+    "JVBERi0xLjQKMSAwIG9iago8PC9UeXBlIC9DYXRhbG9nIC9QYWdlcyAyIDAgUj4+CmVuZG9iagoy"
+    "IDAgb2JqCjw8L1R5cGUgL1BhZ2VzIC9LaWRzIFtdIC9Db3VudCAwPj4KZW5kb2JqCnhyZWYKMCAz"
+    "CjAwMDAwMDAwMDAgNjU1MzUgZiAKMDAwMDAwMDAwOSAwMDAwMCBuIAowMDAwMDAwMDU4IDAwMDAw"
+    "IG4gCnRyYWlsZXIKPDwvU2l6ZSAzIC9Sb290IDEgMCBSPj4Kc3RhcnR4cmVmCjExMAolJUVPRg=="
+)
 
 @pytest.fixture
 def http():

@@ -9,6 +9,7 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from catalog_loader import BLOCKED_MODES
 from evaluator import evaluate, _load, resolve_course_ref, Transcript, _enrich_transcript
 from transcript_analysis import earns_hs_credit, is_in_progress, is_synthetic_pe_health
 
@@ -117,6 +118,7 @@ _NO_FULFILLS_DEPT_SLOT: dict[str, str] = {
     "Visual Arts":           "elective_1",
     "Performing Arts":       "elective_1",
     "World Languages":       "world_language",
+    "Student Support":       "elective_2",
 }
 
 
@@ -424,6 +426,7 @@ def build_slate(
     current_schedule: list[str] | None = None,
     preferred_language: str | None = None,
     locked: dict | None = None,
+    school_year_start: int | None = None,
 ) -> dict[str, list[CourseRecommendation]]:
     """
     Build a prioritised course slate for *student_grade*.
@@ -473,6 +476,16 @@ def build_slate(
         if student_grade not in course.get("grade_levels", [9, 10, 11, 12]):
             continue
 
+        # Skip blocked modes for auto-recommendations.
+        # placement_only: blocked even when explicitly locked (requires separate placement flow).
+        # manual_only / catalog_only: blocked for auto-recommendation but allowed when the
+        # student has explicitly locked this course into a slot (manual elective selection).
+        recommendation_mode = course.get("recommendation_mode", "preserve_existing")
+        is_locked = code in (locked or {}).values()
+        if recommendation_mode in BLOCKED_MODES:
+            if recommendation_mode == "placement_only" or not is_locked:
+                continue
+
         # Skip courses whose graduation category is already satisfied.
         #  - Exclusive categories (science requirements, math stages): ANY prior
         #    completion blocks all other courses in the category, even higher-rigor
@@ -491,7 +504,21 @@ def build_slate(
         if blocked:
             continue
 
-        eval_result = evaluate(rules, enriched_transcript, code, student_grade)
+        eval_result = evaluate(rules, enriched_transcript, code, student_grade,
+                               school_year_start=school_year_start)
+
+        # Locked manual_only / catalog_only: student explicitly chose this course —
+        # mark eligible so it surfaces in the filtered plan with a review warning.
+        if is_locked and recommendation_mode in ("manual_only", "catalog_only"):
+            eval_result = {
+                **eval_result,
+                "eligible": True,
+                "reasons": [],
+                "warnings": list(eval_result.get("warnings", [])) + [
+                    "Manually selected course — confirm eligibility with counselor before finalizing"
+                ],
+            }
+
         slot = _slot_for_course(course)
         score = _score_course(course, career_tracks, target_tier)
 
@@ -577,7 +604,8 @@ def build_slate(
             course = next((c for c in rules.get("courses", []) if c["course_code"] == rec.course_code), None)
             if not course or not _has_concurrent_req(course.get("prerequisites", {})):
                 continue
-            re_eval = evaluate(rules, enriched_transcript, rec.course_code, student_grade, planned_schedule)
+            re_eval = evaluate(rules, enriched_transcript, rec.course_code, student_grade, planned_schedule,
+                               school_year_start=school_year_start)
             if rec.eligible and not re_eval["eligible"]:
                 rec.eligible = False
                 rec.blocking_reasons = re_eval["reasons"]
@@ -612,6 +640,7 @@ def build_multi_year_plan(
     target_tier: str,
     preferred_language: str | None = None,
     selections: dict | None = None,
+    school_year_start: int | None = None,
 ) -> dict:
     """
     Return recommended slates for every grade from *student_grade* through 12.
@@ -642,8 +671,13 @@ def build_multi_year_plan(
 
     for grade in range(student_grade, 13):
         locked = selections.get(f"grade_{grade}") or {}
+        # Advance school year by one for each grade above the entering grade
+        grade_school_year = (
+            school_year_start + (grade - student_grade) if school_year_start is not None else None
+        )
         slate = build_slate(rules, simulated, grade, career_tracks, target_tier,
-                            preferred_language=preferred_language, locked=locked)
+                            preferred_language=preferred_language, locked=locked,
+                            school_year_start=grade_school_year)
 
         # Annotate rank-1 eligible course per slot with suggested_grade
         year_dicts: dict[str, list[dict]] = {}
