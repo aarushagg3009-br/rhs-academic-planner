@@ -484,12 +484,14 @@ def recommend(profile: StudentProfile) -> dict:
                     tx_dicts.append(e)
                     continue
 
-        # --- Future-year credit prevention: a course in a grade level the student
-        # hasn't reached yet cannot have been completed (QA-033).
+        # --- Future-year exclusion: a completed course whose grade_level is at or
+        # above the student's entering grade cannot have been completed. Mark it as
+        # future so it is excluded from GPA, credits, graduation and prereqs.
+        # Legitimate current-year in-progress records (grade_level == entering) are kept.
         entering = profile.student_grade
-        if glevel >= 9 and glevel >= entering and not str(e.get("status","")).lower() == "in_progress":
-            # Zero credits — it hasn't been earned yet.
-            e = {**e, "credits": 0}
+        if (glevel >= 9 and glevel > entering
+                and str(e.get("status","")).lower() != "in_progress"):
+            e = {**e, "credits": 0, "_future_year": True}
 
         # --- provisional_grade=True + completed (QA-024) ---
         if e.get("provisional_grade") and status == "completed":
@@ -615,11 +617,17 @@ def recommend(profile: StudentProfile) -> dict:
         total = sum(_effective_credits(e) for e in pe_rows)
         if total <= _MAX_SYNTHETIC_PE_CREDITS:
             continue
-        # Keep full-year catalog code (PE9) first, then fill remaining for period/health subs
+        # Keep full-year catalog code (PE9) first, then fill remaining for period/health subs.
+        # Only PASSING full-year rows count toward the year_total for cap purposes — a failed
+        # PE must not consume the annual capacity and suppress earned Health credits.
+        _FAIL_GRADES_SET = {"E", "F"}
         year_code = f"PE{glevel_i}"
         year_rows = [e for e in pe_rows if e.get("course_code","").upper() == year_code]
         sub_rows  = [e for e in pe_rows if e not in year_rows]
-        year_total = sum(_effective_credits(e) for e in year_rows)
+        year_total = sum(
+            _effective_credits(e) for e in year_rows
+            if str(e.get("grade","")).strip().upper() not in _FAIL_GRADES_SET
+        )
         remaining = max(0.0, _MAX_SYNTHETIC_PE_CREDITS - year_total)
         new_rows = []
         for e in tx_dicts:
@@ -693,9 +701,13 @@ def recommend(profile: StudentProfile) -> dict:
                                     f"eligible with this transcript: {reasons}"
                                 )
 
+    # Strip future-year rows before plan building and enrichment — they are not part
+    # of the student's history and must not enter GPA, credits, graduation or prereqs.
+    eligible_tx = [e for e in tx_dicts if not e.get("_future_year")]
+
     plan = build_multi_year_plan(
         _rules,
-        tx_dicts,
+        eligible_tx,
         profile.student_grade,
         profile.career_tracks,
         profile.target_tier,
@@ -712,7 +724,7 @@ def recommend(profile: StudentProfile) -> dict:
 
     # Enrich transcript with catalog metadata (credits, department, level) so the
     # GPA/credit analysis can classify PE, levels and credits correctly.
-    enriched_tx = [_enrich_for_analysis(e) for e in tx_dicts]
+    enriched_tx = [_enrich_for_analysis(e) for e in eligible_tx]
     credits = hs_credits(enriched_tx)
     status_groups = classify_courses(enriched_tx)
     has_in_progress = bool(status_groups["in_progress"])
@@ -755,8 +767,12 @@ def recommend_full(profile: StudentProfile) -> dict:
     # This ensures preferred_language, selections and all QA-028/029 checks apply.
     recommend(profile)   # runs all validation; raises HTTPException on invalid input
 
-    # Rebuild with identical params for the full view.
-    tx_dicts = [e.model_dump() for e in profile.transcript]
+    # Rebuild with identical params for the full view; exclude future-year rows.
+    entering = profile.student_grade
+    tx_dicts = [
+        e.model_dump() for e in profile.transcript
+        if not (int(e.grade_level or 0) > entering and e.status != "in_progress")
+    ]
     return build_multi_year_plan(
         _rules,
         tx_dicts,
@@ -852,11 +868,17 @@ def parse_transcript(body: ParseTranscriptRequest) -> dict:
             raise HTTPException(status_code=422, detail=f"File '{f.name}' decoded to empty content.")
         if len(decoded) > _MAX_PDF_BYTES:
             raise HTTPException(status_code=413, detail=f"File '{f.name}' exceeds the 20 MB limit.")
-        # Require at least 8 bytes (minimum meaningful PDF content) and the %PDF- signature.
+        # Lightweight structural validation: check PDF header signature and require
+        # the %%EOF end-of-file marker. This rejects truncated/corrupt files before
+        # they reach the provider, without parsing the full PDF structure.
         if len(decoded) < 8:
             raise HTTPException(status_code=415, detail=f"File '{f.name}' is too small to be a valid PDF.")
         if decoded[:5] != _PDF_SIG:
             raise HTTPException(status_code=415, detail=f"File '{f.name}' does not appear to be a PDF (wrong file signature).")
+        # Require %%EOF somewhere in the last 1 KB — absent in truncated/incomplete files.
+        tail = decoded[-1024:] if len(decoded) >= 1024 else decoded
+        if b"%%EOF" not in tail:
+            raise HTTPException(status_code=415, detail=f"File '{f.name}' appears to be an incomplete PDF (missing %%EOF).")
         _validated.append((f, decoded))
 
     all_courses: list[dict] = []

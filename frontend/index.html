@@ -1197,7 +1197,7 @@
       if (/^44|SPAN/.test(code)) fams.add('spanish');
       else if (/^41|^FR_/.test(code)) fams.add('french');
       else if (/^43|LATIN/.test(code)) fams.add('latin');
-      else if (/^46|ITALIAN/.test(code)) fams.add('italian');
+      else if (/^46|ITALIAN|^082$/.test(code)) fams.add('italian');
       else if (/^49/.test(code)) fams.add('asl');
     });
     let opts = '<option value="">No preference</option>';

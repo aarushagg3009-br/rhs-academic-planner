@@ -724,8 +724,11 @@ def check_graduation(rules: dict, plan: dict, transcript: list[dict] | None = No
     top_courses: list[dict] = []
 
     # Aggregates (initialised up front — transcript loop writes pe_health directly)
+    # credits_by_cat/dept: transcript-only earned credits (what the student has actually done).
+    # combined_by_cat/dept: transcript + projected plan (for status/met checks).
     credits_by_cat: dict[str, float] = {}
     credits_by_dept: dict[str, float] = {}
+    _plan_courses: list[dict] = []          # plan courses collected separately
     codes_planned: set[str] = set()
 
     # Track which grades (9–12) have a PE/Health course for annual compliance.
@@ -784,17 +787,28 @@ def check_graduation(rules: dict, plan: dict, transcript: list[dict] | None = No
             eligible = [c for c in courses if c.get("eligible", False)]
             if eligible:
                 top_courses.append(eligible[0])
+                _plan_courses.append(eligible[0])
 
-    # Aggregate credits by fulfills category and by department
+    # Aggregate credits by fulfills category and by department.
+    # transcript courses -> credits_by_cat/dept (what the student has EARNED).
+    # plan courses       -> combined_by_cat/dept (earned + projected, for status).
+    combined_by_cat: dict[str, float] = {}
+    combined_by_dept: dict[str, float] = {}
+    _plan_code_set = {str(c["course_code"]).upper() for c in _plan_courses}
     for course in top_courses:
         code = str(course["course_code"]).upper()
         codes_planned.add(code)
         cat_course = course_map.get(code, {})
         cr = float(course.get("credits") if course.get("credits") is not None else cat_course.get("credits", 5.0))
         dept = cat_course.get("department", "")
-        credits_by_dept[dept] = credits_by_dept.get(dept, 0) + cr
+        is_plan_only = code in _plan_code_set
+        if not is_plan_only:
+            credits_by_dept[dept] = credits_by_dept.get(dept, 0) + cr
+        combined_by_dept[dept] = combined_by_dept.get(dept, 0) + cr
         for f in cat_course.get("constraints", {}).get("fulfills", []):
-            credits_by_cat[f] = credits_by_cat.get(f, 0) + cr
+            if not is_plan_only:
+                credits_by_cat[f] = credits_by_cat.get(f, 0) + cr
+            combined_by_cat[f] = combined_by_cat.get(f, 0) + cr
 
     def _status(earned: float, required: float) -> str:
         if earned >= required:
@@ -806,31 +820,34 @@ def check_graduation(rules: dict, plan: dict, transcript: list[dict] | None = No
     # English — 20 credits
     eng_req = float(grad.get("english", {}).get("credits", 20))
     eng_earned = credits_by_cat.get("english", 0)
+    eng_projected = combined_by_cat.get("english", 0)
     results.append({
         "requirement": "English",
-        "status": _status(eng_earned, eng_req),
+        "status": _status(eng_projected, eng_req),
         "earned": eng_earned, "required": eng_req,
-        "note": f"{eng_earned:.0f} / {eng_req:.0f} credits (completed + projected)",
+        "note": f"{eng_projected:.0f} / {eng_req:.0f} credits (completed + projected)",
     })
 
     # Mathematics — 15 credits min; math_elective courses (CS in Math dept) also count.
     math_req = float(grad.get("math", {}).get("min_credits", 15))
     math_earned = credits_by_cat.get("math", 0) + credits_by_cat.get("math_elective", 0)
+    math_projected = combined_by_cat.get("math", 0) + combined_by_cat.get("math_elective", 0)
     results.append({
         "requirement": "Mathematics",
-        "status": _status(math_earned, math_req),
+        "status": _status(math_projected, math_req),
         "earned": math_earned, "required": math_req,
-        "note": f"{math_earned:.0f} / {math_req:.0f} credits (completed + projected)",
+        "note": f"{math_projected:.0f} / {math_req:.0f} credits (completed + projected)",
     })
 
     # Science — 15 credits + Biology + Chemistry + Physics
     sci_req_cr = float(grad.get("science", {}).get("min_credits", 15))
     sci_earned = credits_by_dept.get("Science", 0)
+    sci_projected = combined_by_dept.get("Science", 0)
     bio_met   = bool(codes_planned & set(course_groups.get("biology", [])))
     chem_met  = bool(codes_planned & set(course_groups.get("chemistry", [])))
     phys_met  = bool(codes_planned & set(course_groups.get("any_physics", [])))
     missing = [s for s, ok in [("Biology", bio_met), ("Chemistry", chem_met), ("Physics", phys_met)] if not ok]
-    sci_ok = sci_earned >= sci_req_cr and not missing
+    sci_ok = sci_projected >= sci_req_cr and not missing
     results.append({
         "requirement": "Science",
         "status": "met" if sci_ok else "partial" if (sci_earned > 0 or bio_met or chem_met) else "not_met",
@@ -886,49 +903,53 @@ def check_graduation(rules: dict, plan: dict, transcript: list[dict] | None = No
             if wl_consecutive:
                 break
     # Credits met AND consecutive-year rule met (or no transcript history yet — plan covers it).
-    wl_status = _status(wl_earned, wl_req) if (wl_consecutive or not transcript) else (
+    wl_projected = combined_by_cat.get("world_language", 0)
+    wl_status = _status(wl_projected, wl_req) if (wl_consecutive or not transcript) else (
         "partial" if wl_earned > 0 else "not_met"
     )
     results.append({
         "requirement": "World Language",
         "status": wl_status,
         "earned": wl_earned, "required": wl_req,
-        "note": f"{wl_earned:.0f} / {wl_req:.0f} credits (completed + projected)"
+        "note": f"{wl_projected:.0f} / {wl_req:.0f} credits (completed + projected)"
         + ("" if wl_consecutive or not transcript else " — requires 2 consecutive years of the same language"),
     })
 
     # Visual / Performing Arts — 5 credits
     vpa_req = float(grad.get("visual_performing_arts", {}).get("min_credits", 5))
     vpa_earned = credits_by_cat.get("visual_performing_arts", 0)
+    vpa_projected = combined_by_cat.get("visual_performing_arts", 0)
     results.append({
         "requirement": "Visual / Performing Arts",
-        "status": _status(vpa_earned, vpa_req),
+        "status": _status(vpa_projected, vpa_req),
         "earned": vpa_earned, "required": vpa_req,
-        "note": f"{vpa_earned:.0f} / {vpa_req:.0f} credits (completed + projected)",
+        "note": f"{vpa_projected:.0f} / {vpa_req:.0f} credits (completed + projected)",
     })
 
     # Career Education — 5 credits (Financial Literacy tracked separately below)
     ce_req = float(grad.get("career_education_21c", {}).get("min_credits", 5))
     ce_earned = credits_by_cat.get("career_education_21c", 0)
+    ce_projected = combined_by_cat.get("career_education_21c", 0)
     results.append({
         "requirement": "Career Education",
-        "status": _status(ce_earned, ce_req),
+        "status": _status(ce_projected, ce_req),
         "earned": ce_earned, "required": ce_req,
-        "note": f"{ce_earned:.0f} / {ce_req:.0f} credits (completed + projected)",
+        "note": f"{ce_projected:.0f} / {ce_req:.0f} credits (completed + projected)",
     })
 
     # Financial Literacy — 2.5 credits, shown as its own requirement (IMP-03)
     fl_req = float(grad.get("financial_literacy", {}).get("min_credits", 2.5))
     fl_earned = credits_by_cat.get("financial_literacy", 0)
+    fl_projected = combined_by_cat.get("financial_literacy", 0)
     results.append({
         "requirement": "Financial Literacy",
-        "status": _status(fl_earned, fl_req),
+        "status": _status(fl_projected, fl_req),
         "earned": fl_earned, "required": fl_req,
         "note": (
-            f"{fl_earned:.1f} / {fl_req:.1f} credits (completed + projected)"
+            f"{fl_projected:.1f} / {fl_req:.1f} credits (completed + projected)"
             if fl_earned == 0 else
-            f"{fl_earned:.1f} / {fl_req:.1f} credits — requirement met"
-        ) if fl_earned >= fl_req else f"{fl_earned:.1f} / {fl_req:.1f} credits — reserve 6101 or Honors Personal Finance",
+            f"{fl_projected:.1f} / {fl_req:.1f} credits — requirement met"
+        ) if fl_earned >= fl_req else f"{fl_projected:.1f} / {fl_req:.1f} credits — reserve 6101 or Honors Personal Finance",
     })
 
     # PE / Health — 3.75 credits minimum per year, all 4 years (QA-020).
@@ -986,18 +1007,22 @@ def check_graduation(rules: dict, plan: dict, transcript: list[dict] | None = No
         ),
     })
 
-    # Total credits — includes PE/Health credits tracked separately (QA-019).
+    # Total credits: earned = transcript only; projected = transcript + plan.
     total_req = float(grad.get("total_credits", 120))
-    # Use explicit 0 as the default so zero-credit entries don't inflate to 5 (QA-018).
     total_earned = (
+        sum(float(c.get("credits") if c.get("credits") is not None else 0.0)
+            for c in top_courses if str(c.get("course_code","")).upper() not in _plan_code_set)
+        + credits_by_cat.get("pe_health", 0)
+    )
+    total_projected = (
         sum(float(c.get("credits") if c.get("credits") is not None else 0.0) for c in top_courses)
         + credits_by_cat.get("pe_health", 0)
     )
     results.append({
         "requirement": "Total Credits",
-        "status": _status(total_earned, total_req),
+        "status": _status(total_projected, total_req),
         "earned": total_earned, "required": total_req,
-        "note": f"{total_earned:.0f} / {total_req:.0f} credits projected (grades 9–12 top picks)",
+        "note": f"{total_projected:.0f} / {total_req:.0f} credits projected (grades 9–12 top picks)",
     })
 
     return results

@@ -482,7 +482,17 @@ def evaluate(
       corequisites     : list[str]  — concurrent enrollment requirements
       constraints      : dict       — scheduling flags
     """
-    tx = Transcript(_enrich_transcript(rules, transcript))
+    # Exclude future-year completed records: a course whose grade_level exceeds the
+    # student's entering grade cannot have been completed and must not satisfy prereqs.
+    _FAIL = {"E", "F"}
+    effective_transcript = [
+        e for e in transcript
+        if not (
+            int(e.get("grade_level") or 0) > student_grade
+            and str(e.get("status", "completed")).lower() != "in_progress"
+        )
+    ]
+    tx = Transcript(_enrich_transcript(rules, effective_transcript))
     course_map = {c["course_code"]: c for c in rules.get("courses", [])}
     course = course_map.get(course_code)
 

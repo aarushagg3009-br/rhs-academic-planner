@@ -30,10 +30,11 @@ def _mock_claude(courses: list[dict], monkeypatch):
     monkeypatch.setattr(recommender_api.httpx, "post", _fake_post)
 
 
-# A WAMS transcript body: one base64 "file" (content is ignored by the mock).
-# Minimal PDF stub: starts with %PDF-1.0\n (passes signature + size validation)
-# so upload validation doesn't reject it before the mocked provider is called.
-_BODY = {"files": [{"name": "wams.pdf", "data": "JVBERi0xLjAK"}]}
+# Minimal structurally valid PDF stub: header + one object + %%EOF.
+# Passes signature, size, and %%EOF validation so the mocked provider is reached.
+# Content is irrelevant — the provider is monkeypatched and returns synthetic JSON.
+_MIN_PDF_B64 = "JVBERi0xLjAKMSAwIG9iago8PC9UeXBlL0NhdGFsb2c+PgplbmRvYmoKJSVFT0YK"
+_BODY = {"files": [{"name": "wams.pdf", "data": _MIN_PDF_B64}]}
 
 
 def _by_code(result):
