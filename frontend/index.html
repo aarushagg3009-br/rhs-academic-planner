@@ -23,31 +23,47 @@
     .svg-ic { width:18px; height:18px; stroke-width:2; }
 
     :root {
-      /* Design system: forest green #064E3B, gold #D4AF37, off-white #F8FAFC.
-         Variable names kept as --blue* so existing rules inherit the new hue. */
-      --blue:       #064E3B;   /* forest green (primary) */
-      --blue-dark:  #053c2e;   /* darker green */
-      --blue-light: #e6f0ec;   /* pale green tint */
-      --blue-mid:   #9ac0b1;   /* mid green */
+      /* ── Premium design system ── */
+      --blue:       #104F40;   /* primary green */
+      --blue-dark:  #0d3d31;
+      --blue-light: #E7F3ED;   /* soft green */
+      --blue-mid:   #24765A;   /* secondary green */
       --green:      #15803d;
       --green-light:#dcfce7;
       --red:        #dc2626;
-      --red-light:  #fee2e2;
+      --red-light:  #FDEBEC;
       --amber:      #d97706;
-      --amber-light:#fef3c7;
-      --gold:       #D4AF37;   /* academic gold accent */
+      --amber-light:#FFF2D9;
+      --gold:       #D4AF37;
       --gold-dark:  #a9842a;
       --gold-light: #faf5e4;
-      --g50:  #F8FAFC;
+      --g50:  #F7F8FA;          /* page background */
       --g100: #f1f5f4;
-      --g200: #e4eae7;
-      --g300: #cfdad4;
-      --g400: #7a8a82;
-      --g500: #556760;
-      --g700: #33473e;
-      --g900: #0f2219;
-      --r: 12px;
-      --sh: 0 1px 3px rgba(6,40,28,.07), 0 1px 2px rgba(6,40,28,.04);
+      --g200: #E2E8F0;          /* border */
+      --g300: #cbd5e1;
+      --g400: #94a3b8;
+      --g500: #64748B;          /* secondary text */
+      --g700: #334155;
+      --g900: #182921;          /* primary text */
+      --r: 14px;
+      --sh: 0 1px 3px rgba(0,0,0,.06), 0 2px 8px rgba(0,0,0,.04);
+      --sh-md: 0 4px 16px rgba(0,0,0,.08), 0 1px 3px rgba(0,0,0,.05);
+      /* Level backgrounds */
+      --honors-bg:      #E7F0FC;
+      --honors-txt:     #1e4a8c;
+      --ap-bg:          #F1EAFB;
+      --ap-txt:         #5b21b6;
+      --cp-bg:          #E8F4EC;
+      --cp-txt:         #166534;
+      --conditional-bg: #FFF2D9;
+      --conditional-txt:#92400e;
+      --warning-bg:     #FDEBEC;
+      --warning-txt:    #9b1c1c;
+      --catalog-bg:     #E0F2FE;
+      --catalog-txt:    #0369a1;
+      /* Spacing */
+      --sp1: 4px; --sp2: 8px; --sp3: 12px; --sp4: 16px;
+      --sp5: 20px; --sp6: 24px; --sp8: 32px;
     }
 
     body {
@@ -726,8 +742,334 @@
       @page { size: landscape; margin: 10mm; }
     }
   </style>
+
+  <!-- ── Premium design system: new components ── -->
+  <style>
+    /* ── Animations ── */
+    @keyframes fadeInUp { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
+    @keyframes slideIn  { from { opacity:0; transform:translateX(16px); } to { opacity:1; transform:none; } }
+    @keyframes progressFill { from { width:0 } }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.5} }
+    @media (prefers-reduced-motion:reduce) {
+      *, *::before, *::after { animation-duration:.01ms !important; transition-duration:.01ms !important; }
+    }
+
+    /* ── Toast notifications ── */
+    #toast-container {
+      position:fixed; top:20px; right:20px; z-index:9999;
+      display:flex; flex-direction:column; gap:10px; pointer-events:none;
+    }
+    .toast {
+      display:flex; align-items:flex-start; gap:12px;
+      background:#fff; border:1px solid var(--g200);
+      border-radius:12px; padding:14px 16px;
+      box-shadow: var(--sh-md); pointer-events:all;
+      animation: slideIn .2s ease;
+      max-width:340px; font-size:13px; line-height:1.45;
+      transition:opacity .3s, transform .3s;
+    }
+    .toast.toast-success { border-left:4px solid var(--green); }
+    .toast.toast-error   { border-left:4px solid var(--red); }
+    .toast.toast-info    { border-left:4px solid var(--blue); }
+    .toast.toast-warning { border-left:4px solid var(--amber); }
+    .toast-icon { font-size:16px; flex-shrink:0; margin-top:1px; }
+    .toast-body { flex:1; }
+    .toast-title { font-weight:600; color:var(--g900); margin-bottom:2px; }
+    .toast-msg   { color:var(--g500); }
+    .toast-close { background:none; border:none; cursor:pointer; color:var(--g400); padding:0; font-size:16px; line-height:1; align-self:flex-start; }
+    .toast-close:hover { color:var(--g700); }
+
+    /* ── Skeleton loaders ── */
+    .skeleton { background: linear-gradient(90deg,var(--g100) 25%,var(--g200) 50%,var(--g100) 75%); background-size:400%; animation:pulse 1.5s ease infinite; border-radius:6px; }
+    .sk-line  { height:14px; margin-bottom:8px; }
+    .sk-line.wide { width:70%; }
+    .sk-line.med  { width:50%; }
+    .sk-line.short{ width:30%; }
+    .sk-block { height:80px; margin-bottom:12px; border-radius:10px; }
+    .skeleton-plan { padding:16px; }
+
+    /* ── Journey timeline ── */
+    .journey-timeline {
+      display:flex; align-items:center; justify-content:space-between;
+      padding:20px 24px 16px; background:#fff; border-radius:var(--r);
+      border:1px solid var(--g200); box-shadow:var(--sh);
+      margin-bottom:20px; overflow-x:auto; gap:0;
+    }
+    .jt-step {
+      display:flex; flex-direction:column; align-items:center; gap:8px;
+      flex:1; min-width:0; position:relative;
+    }
+    .jt-step:not(:last-child)::after {
+      content:''; position:absolute; top:20px; left:50%; width:100%; height:2px;
+      background:var(--g200); z-index:0;
+    }
+    .jt-step.jt-completed:not(:last-child)::after { background:var(--blue); }
+    .jt-dot {
+      width:40px; height:40px; border-radius:50%; border:2.5px solid var(--g300);
+      background:#fff; display:flex; align-items:center; justify-content:center;
+      font-size:16px; font-weight:700; color:var(--g400); position:relative; z-index:1;
+      flex-shrink:0; transition:all .2s;
+    }
+    .jt-step.jt-completed .jt-dot { background:var(--blue); border-color:var(--blue); color:#fff; }
+    .jt-step.jt-current .jt-dot { background:#fff; border-color:var(--blue); border-width:3px; color:var(--blue); box-shadow:0 0 0 4px var(--blue-light); }
+    .jt-step.jt-planned .jt-dot { border-color:var(--blue-mid); color:var(--blue-mid); }
+    .jt-label { text-align:center; }
+    .jt-grade { font-size:13px; font-weight:700; color:var(--g900); }
+    .jt-name  { font-size:11px; color:var(--g500); margin-top:1px; }
+    .jt-year  { font-size:10px; color:var(--g400); margin-top:1px; font-variant-numeric:tabular-nums; }
+    .jt-status { font-size:10px; font-weight:600; margin-top:3px; padding:2px 7px; border-radius:10px; white-space:nowrap; }
+    .jt-status.completed { background:var(--blue-light); color:var(--blue); }
+    .jt-status.in_progress { background:var(--amber-light); color:var(--amber); }
+    .jt-status.planned     { background:var(--cp-bg); color:var(--cp-txt); }
+    .jt-status.projected   { background:var(--g100); color:var(--g500); }
+    .jt-status.not_in_plan { background:var(--g100); color:var(--g400); }
+
+    /* ── Premium dashboard header ── */
+    .dash-hero {
+      background:linear-gradient(135deg,#0d3d31 0%,#104F40 55%,#1a6b50 100%);
+      border-radius:var(--r); padding:28px 32px; margin-bottom:20px;
+      display:flex; align-items:flex-start; justify-content:space-between;
+      gap:20px; color:#fff; flex-wrap:wrap;
+      animation: fadeInUp .3s ease;
+    }
+    .dash-hero-left { flex:1; min-width:0; }
+    .dash-hero-title { font-size:26px; font-weight:800; letter-spacing:-.6px; line-height:1.2; }
+    .dash-hero-sub { font-size:14px; color:rgba(255,255,255,.75); margin-top:6px; display:flex; gap:12px; flex-wrap:wrap; }
+    .dash-hero-pill { background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.18); border-radius:20px; padding:3px 10px; font-size:12px; font-weight:500; }
+    .dash-hero-pill.gold { background:rgba(212,175,55,.18); border-color:rgba(212,175,55,.4); color:#fde68a; }
+    .dash-hero-cta { display:flex; gap:8px; margin-top:16px; flex-wrap:wrap; }
+    .dash-hero-btn { background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.25); color:#fff; border-radius:8px; padding:8px 14px; font-size:13px; font-weight:500; cursor:pointer; transition:background .15s; font-family:inherit; }
+    .dash-hero-btn:hover { background:rgba(255,255,255,.2); }
+    .dash-hero-btn.primary { background:#fff; color:var(--blue); font-weight:600; }
+    .dash-hero-btn.primary:hover { background:#f0f7f4; }
+    .dash-hero-right { text-align:right; }
+    .dash-class { font-size:36px; font-weight:800; letter-spacing:-1px; color:#fff; }
+    .dash-class-lbl { font-size:11px; color:rgba(255,255,255,.6); letter-spacing:.04em; text-transform:uppercase; }
+
+    /* ── Academic stat cards (new grid) ── */
+    .stat-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-bottom:20px; }
+    .stat-card-v2 {
+      background:#fff; border:1px solid var(--g200); border-radius:12px;
+      padding:16px; display:flex; flex-direction:column; gap:4px;
+      transition: box-shadow .15s;
+    }
+    .stat-card-v2:hover { box-shadow:var(--sh-md); }
+    .scv-icon { width:36px; height:36px; border-radius:10px; display:flex; align-items:center; justify-content:center; margin-bottom:8px; flex-shrink:0; }
+    .scv-val  { font-size:24px; font-weight:800; letter-spacing:-.6px; color:var(--g900); line-height:1; }
+    .scv-lbl  { font-size:12px; color:var(--g500); margin-top:2px; }
+    .scv-note { font-size:11px; color:var(--amber); margin-top:4px; }
+    .scv-warn { background:var(--amber-light); border:1px solid #fde68a; border-radius:8px; padding:6px 10px; font-size:11px; color:var(--amber); margin-top:6px; line-height:1.4; }
+    @media (max-width:640px){ .stat-grid { grid-template-columns:repeat(2,1fr); } }
+
+    /* ── Next steps panel ── */
+    .next-steps {
+      background:#fff; border:1px solid var(--g200); border-radius:12px;
+      padding:16px 20px; margin-bottom:20px;
+    }
+    .ns-title { font-size:14px; font-weight:700; color:var(--g900); margin-bottom:12px; display:flex; align-items:center; gap:8px; }
+    .ns-item {
+      display:flex; align-items:flex-start; gap:10px; padding:10px 12px;
+      border:1px solid var(--g200); border-radius:9px; margin-bottom:8px;
+      font-size:13px; color:var(--g700); cursor:pointer; transition:border-color .12s;
+    }
+    .ns-item:last-child { margin-bottom:0; }
+    .ns-item:hover { border-color:var(--blue); }
+    .ns-ic { font-size:15px; flex-shrink:0; margin-top:1px; }
+    .ns-item.warn { background:var(--warning-bg); border-color:#fecaca; color:var(--warning-txt); }
+    .ns-item.info { background:var(--catalog-bg); border-color:#bae6fd; color:var(--catalog-txt); }
+    .ns-item.action { background:var(--conditional-bg); border-color:#fde68a; color:var(--conditional-txt); }
+
+    /* ── Enhanced plan rows ── */
+    .plan-row-v2 {
+      border-bottom:1px solid var(--g100); background:#fff;
+      transition: background .12s;
+    }
+    .plan-row-v2:last-child { border-bottom:none; }
+    .plan-row-v2:hover { background:var(--g50); }
+    .prv-main {
+      display:grid; grid-template-columns:110px 1fr auto; gap:12px;
+      align-items:center; padding:14px 18px; min-height:60px;
+    }
+    .prv-subject { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--g400); }
+    .prv-course { display:flex; flex-direction:column; gap:4px; min-width:0; }
+    .prv-name { font-weight:600; font-size:14px; color:var(--g900); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .prv-meta { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+    .prv-code { font-family:monospace; font-size:11px; color:var(--g400); }
+    .prv-actions { display:flex; gap:8px; align-items:center; flex-shrink:0; }
+    .prv-change { background:none; border:none; color:var(--blue); font-size:13px; font-weight:600; cursor:pointer; padding:6px 10px; border-radius:6px; transition:background .12s; white-space:nowrap; font-family:inherit; }
+    .prv-change:hover { background:var(--blue-light); }
+
+    /* ── Level badges (enhanced) ── */
+    .lbadge { display:inline-flex; align-items:center; padding:2px 8px; border-radius:10px; font-size:11px; font-weight:600; }
+    .lbadge-ap  { background:var(--ap-bg);    color:var(--ap-txt); }
+    .lbadge-hon { background:var(--honors-bg); color:var(--honors-txt); }
+    .lbadge-cp  { background:var(--cp-bg);    color:var(--cp-txt); }
+    .lbadge-oth { background:var(--g100);     color:var(--g700); }
+    .lbadge-cat { background:var(--catalog-bg); color:var(--catalog-txt); }
+    .lbadge-cond { background:var(--conditional-bg); color:var(--conditional-txt); border:1px solid #fde68a; }
+
+    /* ── Visual graduation tracker ── */
+    .grad-v2 { animation: fadeInUp .3s ease; }
+    .grad-v2-header { background:linear-gradient(135deg,#0d3d31 0%,#104F40 100%); border-radius:var(--r); padding:24px 28px; color:#fff; margin-bottom:20px; }
+    .gv2-title { font-size:22px; font-weight:800; letter-spacing:-.4px; display:flex; align-items:center; gap:10px; }
+    .gv2-title [data-lucide] { width:22px; height:22px; }
+    .gv2-sub { font-size:13px; color:rgba(255,255,255,.7); margin-top:6px; }
+    .gv2-bar-wrap { margin-top:16px; }
+    .gv2-bar { height:12px; background:rgba(255,255,255,.15); border-radius:8px; overflow:hidden; display:flex; }
+    .gv2-seg { height:100%; transition: width .6s ease; }
+    .gv2-seg-earned  { background:#fff; }
+    .gv2-seg-pending { background:rgba(255,255,255,.45); }
+    .gv2-legend { display:flex; gap:16px; flex-wrap:wrap; margin-top:10px; font-size:12px; color:rgba(255,255,255,.75); }
+    .gv2-dot { display:inline-block; width:9px; height:9px; border-radius:3px; margin-right:5px; vertical-align:middle; }
+    .gv2-export { display:inline-flex; align-items:center; gap:6px; background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.2); color:#fff; border-radius:8px; padding:7px 12px; font-size:12px; font-weight:500; cursor:pointer; font-family:inherit; transition:background .15s; margin-top:14px; }
+    .gv2-export:hover { background:rgba(255,255,255,.18); }
+
+    .grad-reqs { display:flex; flex-direction:column; gap:12px; margin-bottom:20px; }
+    .greq-card {
+      background:#fff; border:1px solid var(--g200); border-radius:12px; padding:16px 18px;
+      transition: box-shadow .15s;
+    }
+    .greq-card:hover { box-shadow:var(--sh); }
+    .greq-top { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px; flex-wrap:wrap; }
+    .greq-name { font-size:14px; font-weight:600; color:var(--g900); }
+    .greq-status { font-size:11px; font-weight:600; padding:3px 10px; border-radius:20px; white-space:nowrap; }
+    .greq-status.met      { background:var(--cp-bg); color:var(--cp-txt); }
+    .greq-status.partial  { background:var(--conditional-bg); color:var(--conditional-txt); }
+    .greq-status.not_met  { background:var(--warning-bg); color:var(--warning-txt); }
+    .greq-seg-bar { height:8px; background:var(--g100); border-radius:6px; overflow:hidden; display:flex; margin-bottom:8px; }
+    .greq-seg { height:100%; border-radius:6px; transition: width .6s ease; }
+    .greq-seg-earned  { background:var(--blue); }
+    .greq-seg-pending { background:#84c5aa; }
+    .greq-credits { display:flex; gap:16px; font-size:12px; color:var(--g500); flex-wrap:wrap; }
+    .greq-credits strong { color:var(--g900); }
+    .greq-note { margin-top:8px; font-size:12px; color:var(--g500); line-height:1.5; }
+    .greq-col-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:12px; }
+    @media (max-width:640px){ .greq-col-grid { grid-template-columns:1fr; } }
+
+    /* ── Premium course detail modal ── */
+    .modal-v2 { background:#fff; border-radius:16px; width:100%; max-width:640px; max-height:92vh; overflow:auto; box-shadow:0 24px 64px rgba(0,0,0,.2); display:flex; flex-direction:column; }
+    .mv2-head { padding:0; overflow:hidden; border-radius:16px 16px 0 0; }
+    .mv2-banner {
+      padding:20px 24px 16px;
+      display:flex; align-items:flex-start; gap:14px;
+    }
+    .mv2-banner.eligible    { background:#f0fdf4; border-bottom:2px solid #86efac; }
+    .mv2-banner.conditional { background:var(--conditional-bg); border-bottom:2px solid #fde68a; }
+    .mv2-banner.catalog     { background:var(--catalog-bg); border-bottom:2px solid #bae6fd; }
+    .mv2-banner.ineligible  { background:var(--warning-bg); border-bottom:2px solid #fca5a5; }
+    .mv2-banner.review      { background:var(--g50); border-bottom:2px solid var(--g200); }
+    .mv2-banner-ic { width:40px; height:40px; border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:20px; flex-shrink:0; }
+    .mv2-banner.eligible .mv2-banner-ic    { background:#dcfce7; }
+    .mv2-banner.conditional .mv2-banner-ic { background:var(--conditional-bg); }
+    .mv2-banner.catalog .mv2-banner-ic     { background:var(--catalog-bg); }
+    .mv2-banner.ineligible .mv2-banner-ic  { background:var(--warning-bg); }
+    .mv2-banner.review .mv2-banner-ic      { background:var(--g100); }
+    .mv2-banner-txt { flex:1; }
+    .mv2-course-name { font-size:18px; font-weight:700; color:var(--g900); letter-spacing:-.3px; }
+    .mv2-course-meta { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:6px; }
+    .mv2-status-label { font-size:13px; font-weight:600; margin-top:4px; }
+    .mv2-banner.eligible .mv2-status-label    { color:var(--green); }
+    .mv2-banner.conditional .mv2-status-label { color:var(--amber); }
+    .mv2-banner.catalog .mv2-status-label     { color:var(--catalog-txt); }
+    .mv2-banner.ineligible .mv2-status-label  { color:var(--red); }
+    .mv2-banner.review .mv2-status-label      { color:var(--g500); }
+
+    .mv2-body { padding:20px 24px; flex:1; overflow-y:auto; }
+    .mv2-section { margin-bottom:20px; }
+    .mv2-section-title { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--g400); margin-bottom:10px; }
+    .mv2-info-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .mv2-info-cell { background:var(--g50); border-radius:8px; padding:10px 12px; }
+    .mv2-info-k { font-size:11px; color:var(--g500); margin-bottom:3px; }
+    .mv2-info-v { font-size:14px; font-weight:600; color:var(--g900); }
+    .mv2-prereq { background:var(--blue-light); border:1px solid rgba(16,79,64,.12); border-radius:10px; padding:12px 14px; font-size:13px; color:var(--blue-dark); line-height:1.5; }
+    .mv2-note { background:var(--g50); border:1px solid var(--g200); border-radius:8px; padding:10px 12px; font-size:12px; color:var(--g700); line-height:1.5; margin-bottom:8px; display:flex; gap:8px; }
+    .mv2-alt-card {
+      border:1.5px solid var(--g200); border-radius:10px; padding:12px 14px;
+      margin-bottom:8px; cursor:pointer; transition: border-color .12s, background .12s;
+      display:flex; gap:12px; align-items:flex-start;
+    }
+    .mv2-alt-card:hover { border-color:var(--blue-mid); }
+    .mv2-alt-card.selected { border-color:var(--blue); background:var(--blue-light); }
+    .mv2-alt-radio { width:18px; height:18px; border-radius:50%; border:2px solid var(--g300); flex-shrink:0; margin-top:2px; transition:all .12s; }
+    .mv2-alt-card.selected .mv2-alt-radio { border-color:var(--blue); background:radial-gradient(circle,var(--blue) 42%,transparent 46%); }
+    .mv2-alt-name { font-size:13px; font-weight:600; color:var(--g900); display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+    .mv2-alt-sub  { font-size:12px; color:var(--g500); margin-top:3px; }
+    .mv2-catalog-search { margin-top:16px; padding-top:16px; border-top:1px solid var(--g100); }
+    .mv2-catalog-input { width:100%; padding:9px 12px; border:1px solid var(--g300); border-radius:8px; font-size:13px; color:var(--g900); background:#fff; font-family:inherit; }
+    .mv2-catalog-input:focus { outline:none; border-color:var(--blue); box-shadow:0 0 0 3px var(--blue-light); }
+    .mv2-foot { padding:14px 24px 20px; border-top:1px solid var(--g100); display:flex; justify-content:flex-end; gap:10px; flex-shrink:0; }
+
+    /* ── Mobile bottom nav (enhanced) ── */
+    .bottom-nav-v2 {
+      display:none; position:fixed; bottom:0; left:0; right:0; z-index:90;
+      background:#fff; border-top:1px solid var(--g200);
+      box-shadow:0 -4px 16px rgba(0,0,0,.08);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    .bnv-inner { display:flex; }
+    .bnv-item {
+      flex:1; border:none; background:none; cursor:pointer;
+      padding:10px 0 12px; display:flex; flex-direction:column;
+      align-items:center; gap:3px; font-size:10px; font-weight:500;
+      color:var(--g500); font-family:inherit; min-height:56px;
+      transition: color .12s;
+    }
+    .bnv-item [data-lucide] { width:22px; height:22px; }
+    .bnv-item.active { color:var(--blue); font-weight:600; }
+    .bnv-item:active { background:var(--g50); }
+
+    /* ── Mobile roadmap grade selector ── */
+    .mobile-grade-tabs {
+      display:none; gap:6px; margin-bottom:14px;
+      background:#fff; border:1px solid var(--g200); border-radius:10px; padding:4px;
+    }
+    .mgt-btn {
+      flex:1; padding:8px 4px; border:none; background:none; border-radius:7px;
+      font-size:12px; font-weight:600; color:var(--g500); cursor:pointer; font-family:inherit;
+      transition: all .12s; white-space:nowrap; min-height:36px;
+    }
+    .mgt-btn.active { background:var(--blue); color:#fff; }
+    @media (max-width:640px) {
+      .mobile-grade-tabs { display:flex; }
+    }
+
+    /* ── Responsive fixes ── */
+    @media (max-width:760px) {
+      .bottom-nav-v2 { display:block; }
+      .main { padding-bottom:70px; }
+      .sidebar { display:none !important; }
+      .dash-hero { padding:20px; }
+      .dash-hero-title { font-size:20px; }
+      .dash-class { font-size:28px; }
+      .stat-grid { grid-template-columns:repeat(2,1fr); gap:8px; }
+      .journey-timeline { padding:16px; }
+      .jt-dot { width:34px; height:34px; font-size:14px; }
+      .mv2-info-grid { grid-template-columns:1fr; }
+      .modal-v2 { max-height:100vh; border-radius:16px 16px 0 0; }
+      .modal-overlay { align-items:flex-end; padding:0; }
+    }
+    @media (max-width:420px) {
+      .stat-grid { grid-template-columns:1fr 1fr; }
+      .jt-name  { display:none; }
+    }
+
+    /* ── Course card hover effect ── */
+    .rr-course { transition: border-color .15s, background .15s, box-shadow .15s; }
+    .rr-course:hover { box-shadow: 0 2px 8px rgba(16,79,64,.1); }
+
+    /* ── Changed course highlight ── */
+    @keyframes highlightPulse { 0%{background:var(--blue-light)} 100%{background:transparent} }
+    .course-changed { animation: highlightPulse .6s ease forwards; }
+
+    /* ── Smooth modal ── */
+    .modal-overlay { transition: opacity .15s; }
+    .modal-overlay:not(.open) { opacity:0; pointer-events:none; }
+    .modal-overlay.open { opacity:1; }
+    .modal-v2 { animation: fadeInUp .2s ease; }
+  </style>
 </head>
 <body>
+<div id="toast-container"></div>
 
 <div id="shell">
   <!-- ── Sidebar (desktop) ── -->
@@ -981,6 +1323,8 @@
           <button id="pv-roadmap" class="active" onclick="setPlanView('roadmap')">Four-year roadmap</button>
           <button id="pv-year"                   onclick="setPlanView('year')">Year detail</button>
         </div>
+        <div id="journey-timeline"></div>
+        <div class="mobile-grade-tabs" id="mobile-grade-tabs"></div>
         <div id="four-year-roadmap"></div>
         <div id="year-detail-view" style="display:none;">
           <div id="transcript-summary" style="display:none;"></div>
@@ -1020,27 +1364,27 @@
   </div><!-- /main -->
 </div><!-- /shell -->
 
-<!-- ── Course detail modal ── -->
+<!-- ── Course detail modal (v2) ── -->
 <div class="modal-overlay" id="course-modal" onclick="if(event.target===this)closeCourseDetail()">
-  <div class="modal">
-    <div class="modal-head">
-      <button class="modal-back" onclick="closeCourseDetail()">&#8592; Back to plan</button>
-      <div class="modal-title" id="cm-title">Course</div>
-    </div>
-    <div class="modal-body" id="cm-body"></div>
-    <div class="modal-foot">
+  <div class="modal-v2">
+    <div class="mv2-head" id="cm-banner"></div>
+    <div class="mv2-body" id="cm-body"></div>
+    <div class="mv2-foot">
       <button class="btn btn-secondary btn-sm" onclick="closeCourseDetail()">Cancel</button>
       <button class="btn btn-primary btn-sm" id="cm-save" onclick="saveSelection()">Save selection</button>
     </div>
   </div>
 </div>
 
-<!-- ── Mobile bottom navigation ── -->
-<nav class="bottom-nav" id="bottom-nav">
-  <button class="bn-item active" data-nav="welcome"    onclick="navTo('welcome')"><i data-lucide="home"></i>Home</button>
-  <button class="bn-item"        data-nav="plan"       onclick="navTo('plan')"><i data-lucide="calendar-check"></i>My Plan</button>
-  <button class="bn-item"        data-nav="graduation" onclick="navTo('graduation')"><i data-lucide="bar-chart-3"></i>Progress</button>
-  <button class="bn-item"        data-nav="profile"    onclick="navTo('profile')"><i data-lucide="user"></i>Profile</button>
+<!-- ── Mobile bottom navigation (enhanced) ── -->
+<nav class="bottom-nav-v2" id="bottom-nav">
+  <div class="bnv-inner">
+    <button class="bnv-item active" data-nav="welcome"    onclick="navTo('welcome')"><i data-lucide="home"></i>Home</button>
+    <button class="bnv-item"        data-nav="plan"       onclick="navTo('plan')"><i data-lucide="calendar-check"></i>Plan</button>
+    <button class="bnv-item"        data-nav="transcript" onclick="navTo('transcript')"><i data-lucide="file-text"></i>Transcript</button>
+    <button class="bnv-item"        data-nav="graduation" onclick="navTo('graduation')"><i data-lucide="bar-chart-3"></i>Progress</button>
+    <button class="bnv-item"        data-nav="profile"    onclick="navTo('profile')"><i data-lucide="user"></i>Profile</button>
+  </div>
 </nav>
 
 <!-- Four-year roadmap presentation component (vanilla JS, no deps, no AI). -->
@@ -1065,6 +1409,20 @@
   function setActiveNav(dest) {
     document.querySelectorAll('[data-nav]').forEach(b =>
       b.classList.toggle('active', b.dataset.nav === dest));
+  }
+
+  // ── Toast notifications ───────────────────────────────────────────────────
+  function showToast(title, msg, type = 'info', duration = 3500) {
+    const icons = { success:'✓', error:'✕', info:'ℹ', warning:'⚠' };
+    const container = document.getElementById('toast-container');
+    if (!container) return;
+    const el = document.createElement('div');
+    el.className = `toast toast-${type}`;
+    el.innerHTML = `<span class="toast-icon">${icons[type] || 'ℹ'}</span>
+      <div class="toast-body"><div class="toast-title">${esc(title)}</div>${msg?`<div class="toast-msg">${esc(msg)}</div>`:''}</div>
+      <button class="toast-close" onclick="this.closest('.toast').remove()">×</button>`;
+    container.appendChild(el);
+    if (duration > 0) setTimeout(() => { el.style.opacity='0'; el.style.transform='translateX(16px)'; setTimeout(()=>el.remove(), 300); }, duration);
   }
 
   // ── View router ────────────────────────────────────────────────────────────
@@ -1688,7 +2046,9 @@
   }
 
   // ── Submit ─────────────────────────────────────────────────────────────────
+  let _submitting = false;
   async function submit() {
+    if (_submitting) return;
     clearErr();
 
     // Block plan generation if transcript has invalid records
@@ -1698,6 +2058,7 @@
       return;
     }
 
+    _submitting = true;
     const btn = document.getElementById('submit-btn');
     btn.disabled = true;
     btn.innerHTML = '<div class="spin"></div> Generating...';
@@ -1737,10 +2098,13 @@
 
       planData = allPathways[activePathway].plan;
       renderResults(allPathways[activePathway], txStatus === 'review_required');
+      showToast('Plan ready', 'Your academic plan has been generated.', 'success');
     } catch (e) {
       const isConn = e instanceof TypeError && e.message.toLowerCase().includes('fetch');
       showErr(isConn ? 'Cannot reach the API server.' : esc(e.message));
+      showToast('Request failed', isConn ? 'Cannot reach the server.' : 'Check your transcript entries.', 'error', 6000);
     } finally {
+      _submitting = false;
       btn.disabled = false;
       btn.innerHTML = 'Generate Course Plan';
     }
@@ -1909,6 +2273,7 @@
   function refreshRoadmap() {
     if (!Object.keys(allPathways).length) return;
     const model = adaptStateToRoadmap();
+    renderJourneyTimeline(model);
     if (roadmap) { roadmap.update(model); return; }
     roadmap = RHSRoadmap.mount(document.getElementById('four-year-roadmap'), model, {
       onCourse(course) {
@@ -1938,24 +2303,78 @@
     document.getElementById('year-detail-view').style.display = view === 'year' ? '' : 'none';
   }
 
-  // Read-only detail for a historical/in-progress course (reuses the modal shell).
+  // Read-only detail for a historical/in-progress course (v2 modal).
   function openRoadmapHistoryDetail(course) {
     _modalCtx = null;
-    document.getElementById('cm-title').textContent = course.name;
-    const gradeLine = course.status === 'completed'
-      ? `<div class="md-attr"><span class="k">Final grade</span><span class="v">${esc(course.actualGrade || '—')}</span></div>`
-      : `<div class="md-attr"><span class="k">${esc(course.gradeKind || 'Current')} grade</span><span class="v">${esc(course.actualGrade || 'In progress')}</span></div>`;
+    const bannerCls = course.status === 'completed' ? 'eligible' : 'conditional';
+    const bannerIc  = course.status === 'completed' ? '✓' : '⏱';
+    document.getElementById('cm-banner').innerHTML = `
+      <div class="mv2-banner ${bannerCls}">
+        <div class="mv2-banner-ic">${bannerIc}</div>
+        <div class="mv2-banner-txt">
+          <div class="mv2-course-name">${esc(course.name)}</div>
+          <div class="mv2-course-meta">
+            ${levelBadgeV2(course.level)}
+            ${course.code ? `<span style="font-family:monospace;font-size:11px;color:var(--g400);">${esc(course.code)}</span>` : ''}
+          </div>
+          <div class="mv2-status-label">${course.status === 'completed' ? 'Completed' : 'In progress'}</div>
+        </div>
+      </div>`;
+    const gradeRow = course.status === 'completed'
+      ? `<div class="mv2-info-cell"><div class="mv2-info-k">Final grade</div><div class="mv2-info-v">${esc(course.actualGrade || '—')}</div></div>`
+      : `<div class="mv2-info-cell"><div class="mv2-info-k">${esc(course.gradeKind || 'Current')} grade</div><div class="mv2-info-v">${esc(course.actualGrade || 'In progress')}</div></div>`;
     document.getElementById('cm-body').innerHTML = `
-      <div>
-        <div class="md-attr"><span class="k">Status</span><span class="v">${course.status === 'completed' ? 'Completed' : 'In progress'}</span></div>
-        <div class="md-attr"><span class="k">Course code</span><span class="v">${esc(course.code || '—')}</span></div>
-        <div class="md-attr"><span class="k">Level</span><span class="v">${esc(course.level || 'Other')}</span></div>
-        ${gradeLine}
-        ${course.credits != null ? `<div class="md-attr"><span class="k">Credit value</span><span class="v">${course.credits} credits</span></div>` : ''}
-        <div class="md-note">&#8505; Historical record — shown for reference and used as a prerequisite; it is not editable here.</div>
+      <div class="mv2-section">
+        <div class="mv2-info-grid">
+          ${gradeRow}
+          ${course.credits != null ? `<div class="mv2-info-cell"><div class="mv2-info-k">Credits</div><div class="mv2-info-v">${course.credits}</div></div>` : ''}
+        </div>
+        <div class="mv2-note" style="margin-top:12px;">ℹ <span>Historical record — used as a prerequisite; not editable here.</span></div>
       </div>`;
     document.getElementById('cm-save').style.display = 'none';
     document.getElementById('course-modal').classList.add('open');
+  }
+
+  // ── Journey timeline ──────────────────────────────────────────────────────
+  function renderJourneyTimeline(model) {
+    const el = document.getElementById('journey-timeline');
+    if (!el || !model) return;
+    const sg = parseInt(document.getElementById('student-grade').value) || 9;
+    const names = { 9:'Freshman', 10:'Sophomore', 11:'Junior', 12:'Senior' };
+    const steps = model.years.map(y => {
+      const lbl = (y.label || 'Not in plan').toLowerCase().replace(/ /g,'_');
+      let cls = '';
+      if (lbl.includes('complet'))      cls = 'jt-completed';
+      else if (lbl.includes('progress')) cls = 'jt-current';
+      else if (lbl.includes('planned'))  cls = 'jt-current';
+      else if (lbl.includes('project'))  cls = 'jt-planned';
+      const icon = lbl.includes('complet') ? '✓' : y.grade;
+      const statusCls = lbl.replace('not_in_plan','not_in_plan');
+      return `
+        <div class="jt-step ${cls}">
+          <div class="jt-dot">${icon}</div>
+          <div class="jt-label">
+            <div class="jt-grade">Grade ${y.grade}</div>
+            <div class="jt-name">${names[y.grade]||''}</div>
+            ${y.academicYear ? `<div class="jt-year">${esc(y.academicYear)}</div>` : ''}
+            <div class="jt-status ${statusCls}">${esc(y.label||'Not in plan')}</div>
+          </div>
+        </div>`;
+    }).join('');
+    el.innerHTML = `<div class="journey-timeline">${steps}</div>`;
+    // Mobile grade tabs
+    const tabEl = document.getElementById('mobile-grade-tabs');
+    if (tabEl) {
+      tabEl.innerHTML = ['all',9,10,11,12].map(v => {
+        const lbl = v === 'all' ? 'All' : 'Gr '+v;
+        return `<button class="mgt-btn${v==='all'?' active':''}" onclick="switchMobileView('${v}')">${lbl}</button>`;
+      }).join('');
+    }
+  }
+  function switchMobileView(v) {
+    document.querySelectorAll('.mgt-btn').forEach(b => b.classList.toggle('active', b.textContent === (v==='all'?'All':'Gr '+v)));
+    if (roadmap) roadmap.setView(v === 'all' ? 'all' : Number(v));
+    if (planView !== 'roadmap') setPlanView('roadmap');
   }
 
   // ── Star rating & feedback ──────────────────────────────────────────────────
@@ -2040,83 +2459,124 @@
   function renderResults(response, provisional = false) {
     window._provisionalPlan = provisional;
 
-    // Handle both old bare-plan responses and new {plan, graduation_check, ...} shape
     const data        = response.plan ?? response;
     const gradCheck   = response.graduation_check ?? null;
     const mathSupport = response.math_support_recommended ?? false;
     const ta          = response.transcript_analysis ?? null;
-    window._ta = ta;               // stats for the dashboard header
-    window._gradCheck = gradCheck;  // unmet-requirement banner
+    window._ta = ta;
+    window._gradCheck = gradCheck;
 
-    // Transcript summary: GPA, HS credits, and in-progress distinction
+    const years = Object.keys(data);
+    activeYear = years[0];
+    const sg = parseInt(document.getElementById('student-grade').value) || 9;
+    const syStart = parseInt(document.getElementById('school-year')?.value) || new Date().getFullYear();
+    const gradYear = syStart + (12 - sg);
+    const pathwayLabels = { balanced:'Balanced', honors:'Honors Track', accelerated:'AP / Accelerated' };
+    const pathwayLabel  = pathwayLabels[activePathway] || 'Balanced';
+
+    // ── Premium hero header ──
     const tsBox = document.getElementById('transcript-summary');
-    if (ta && (ta.hs_credits_attempted > 0 || ta.has_in_progress_courses)) {
+    if (ta) {
       const g  = ta.rhs_gpa || {};
       const gp = ta.rhs_gpa_provisional;
-      let gpaLine;
-      if (g.weighted != null) {
-        gpaLine = `Weighted GPA <strong>${g.weighted}</strong> · Unweighted <strong>${g.unweighted}</strong> <span style="color:var(--g400)">(completed courses)</span>`;
-      } else if (g.gpa_incomplete) {
-        gpaLine = `Unweighted GPA <strong>${g.unweighted ?? '—'}</strong> · <span style="color:var(--amber)">Weighted GPA incomplete — one or more course levels unresolved; confirm with counselor</span>`;
-      } else {
-        gpaLine = 'GPA not yet available';
-      }
-      const provLine = gp && gp.weighted != null
-        ? `<div style="margin-top:4px;color:#92400e;">Provisional with in-progress grades: weighted <strong>${gp.weighted}</strong></div>`
-        : '';
-      const inProgLine = ta.has_in_progress_courses
-        ? `<div style="margin-top:6px;padding-top:6px;border-top:1px solid var(--g200);color:#92400e;">
-             &#9203; <strong>${ta.in_progress_courses.length} course(s) in progress</strong> (${ta.hs_credits_in_progress} credits pending).
-             Grades are interim; credits are not yet earned. Senior-year options that depend on these are marked provisional.
-           </div>`
-        : '';
-      tsBox.innerHTML = `<div class="year-note" style="margin-bottom:14px;">
-        &#128202; <strong>Transcript summary</strong> — ${gpaLine}
-        <div style="margin-top:4px;">HS credits earned <strong>${ta.hs_credits_earned}</strong>${ta.hs_credits_in_progress ? ` · in progress ${ta.hs_credits_in_progress}` : ''} · remaining before pending <strong>${ta.remaining_credits_min}</strong> of 120</div>
-        ${provLine}${inProgLine}
-      </div>`;
+      const earned  = ta.hs_credits_earned ?? 0;
+      const pending = ta.hs_credits_in_progress ?? 0;
+      const rem     = Math.max(120 - earned - pending, 0);
+      const pct     = Math.min(100, earned / 120 * 100);
+
+      // GPA cards
+      const wGpa  = gp?.weighted ?? g.weighted;
+      const uwGpa = gp?.unweighted ?? g.unweighted;
+      const gpaIncomplete = g.gpa_incomplete;
+      const hasGpa = wGpa != null || uwGpa != null;
+
+      // AP / Honors counts from catalog lookup
+      const enrichedTx = txState.filter(c=>c.status==='completed');
+      let apCount=0, honCount=0;
+      enrichedTx.forEach(c=>{
+        const cat = (CATALOG||[]).find(x=>x.course_code===c.course_code);
+        const lvl = (cat?.level||'').toLowerCase();
+        if(lvl.includes('ap')) apCount++;
+        else if(lvl.includes('hon')||lvl.includes('enrich')) honCount++;
+      });
+
+      const heroHTML = `
+        <div class="dash-hero" style="animation:fadeInUp .3s ease;">
+          <div class="dash-hero-left">
+            <div class="dash-hero-title">My Academic Plan</div>
+            <div class="dash-hero-sub">
+              <span class="dash-hero-pill">Grade ${sg}</span>
+              <span class="dash-hero-pill">${esc(pathwayLabel)}</span>
+              ${provisional ? '<span class="dash-hero-pill" style="background:rgba(217,119,6,.2);border-color:rgba(217,119,6,.4);color:#fde68a;">Provisional</span>' : ''}
+            </div>
+            <div class="dash-hero-cta">
+              <button class="dash-hero-btn primary" onclick="setPlanView('roadmap')">Roadmap</button>
+              <button class="dash-hero-btn" onclick="setPlanView('year')">Year detail</button>
+              <button class="dash-hero-btn" onclick="navTo('graduation')">Progress</button>
+            </div>
+          </div>
+          <div class="dash-hero-right">
+            <div class="dash-class">Class of '${String(gradYear).slice(2)}</div>
+            <div class="dash-class-lbl">Expected graduation</div>
+          </div>
+        </div>`;
+
+      // ── Stat cards grid ──
+      const statCards = `
+        <div class="stat-grid">
+          ${wGpa != null ? `<div class="stat-card-v2"><div class="scv-icon" style="background:var(--blue-light);color:var(--blue);">📈</div><div class="scv-val">${wGpa}</div><div class="scv-lbl">${gp ? 'Est. weighted GPA' : 'Weighted GPA'}</div>${gp ? '<div class="scv-note">Includes in-progress</div>' : ''}</div>` : ''}
+          ${uwGpa != null ? `<div class="stat-card-v2"><div class="scv-icon" style="background:var(--cp-bg);color:var(--cp-txt);">📊</div><div class="scv-val">${uwGpa}</div><div class="scv-lbl">Unweighted GPA</div>${gpaIncomplete ? '<div class="scv-warn">⚠ Weighted GPA incomplete — some course levels unresolved</div>' : ''}</div>` : ''}
+          ${!hasGpa && earned === 0 ? '' : `<div class="stat-card-v2"><div class="scv-icon" style="background:var(--blue-light);color:var(--blue);">🎓</div><div class="scv-val">${earned}</div><div class="scv-lbl">HS credits earned</div></div>`}
+          ${pending > 0 ? `<div class="stat-card-v2"><div class="scv-icon" style="background:var(--conditional-bg);color:var(--conditional-txt);">⏳</div><div class="scv-val">${pending}</div><div class="scv-lbl">Credits pending</div></div>` : ''}
+          <div class="stat-card-v2"><div class="scv-icon" style="background:var(--g100);color:var(--g500);">📋</div><div class="scv-val">${rem}</div><div class="scv-lbl">Credits remaining (of 120)</div></div>
+          ${(apCount+honCount) > 0 ? `<div class="stat-card-v2"><div class="scv-icon" style="background:var(--ap-bg);color:var(--ap-txt);">⭐</div><div class="scv-val">${apCount}/${honCount}</div><div class="scv-lbl">AP / Honors completed</div></div>` : ''}
+        </div>`;
+
+      // ── Next steps panel ──
+      const nextItems = [];
+      if (mathSupport) nextItems.push({ cls:'action', ic:'📐', text:'Math Support recommended — consider Algebra I Seminar (3030) alongside Algebra I. Speak with your counselor.' });
+      if (gpaIncomplete) nextItems.push({ cls:'warn', ic:'⚠', text:'Weighted GPA incomplete: one or more course levels are unresolved. Confirm weighting with your counselor.' });
+      if (ta.has_in_progress_courses) nextItems.push({ cls:'info', ic:'⏱', text:`${ta.in_progress_courses.length} course(s) in progress — final grades pending. Downstream options are marked Conditional.` });
+      const selWarn = (response.selection_warnings || []);
+      selWarn.slice(0,3).forEach(w => nextItems.push({ cls:'warn', ic:'⚠', text:w }));
+      const catalogLocks = Object.values(planSelections).flatMap(y=>Object.values(y)).length;
+      if (catalogLocks > 0) nextItems.push({ cls:'info', ic:'📋', text:`${catalogLocks} manually selected catalog course(s) in your plan — confirm eligibility with your counselor before finalizing.` });
+
+      const nextHTML = nextItems.length ? `
+        <div class="next-steps">
+          <div class="ns-title">📌 Next steps</div>
+          ${nextItems.map(i=>`<div class="ns-item ${i.cls}"><span class="ns-ic">${i.ic}</span><span>${esc(i.text)}</span></div>`).join('')}
+        </div>` : '';
+
+      tsBox.innerHTML = heroHTML + statCards + nextHTML;
       tsBox.style.display = '';
     } else {
       tsBox.style.display = 'none';
     }
 
-    const years = Object.keys(data);
-    activeYear = years[0];
-
     // Pathway toggle
     const ptEl = document.getElementById('pathway-toggle');
     ptEl.style.display = Object.keys(allPathways).length > 1 ? '' : 'none';
 
-    // Math support note
+    // Math support (also shown in next steps panel above)
     const msBox = document.getElementById('math-support-box');
-    msBox.style.display = mathSupport ? '' : 'none';
-    if (mathSupport) {
-      msBox.innerHTML = `<div class="math-support-note">
-        &#128218; <strong>Math Support Recommended:</strong> Your transcript shows a weak math record.
-        Consider requesting <strong>Algebra I Seminar (3030)</strong> alongside Algebra I — speak with your
-        counselor about academic support placement before the school year begins.
-      </div>`;
-    }
+    msBox.style.display = 'none';
 
     document.getElementById('year-tabs').innerHTML = years.map(y =>
       `<button class="tab${y===activeYear?' active':''}" onclick="switchYear('${y}')">${YEAR_LABEL[y]||y}</button>`
     ).join('');
 
     renderYear(activeYear, data[activeYear], true, provisional);
-
-    // Four-year roadmap (default view) — rebuilt atomically from the same state.
     refreshRoadmap();
     setPlanView(planView);
-
-    // Graduation progress page
     renderGraduation(gradCheck, ta);
 
     const el = document.getElementById('results');
     el.style.display = 'block';
     el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    setActiveNav('plan');   // generating a plan lands you on "My Plan"
+    setActiveNav('plan');
 
-    // Reset and show feedback form
+    // Reset feedback form
     selectedRating = 0;
     document.getElementById('feedback-comment').value = '';
     document.getElementById('feedback-msg').innerHTML = '';
@@ -2136,38 +2596,24 @@
     renderYear(y, currentPlan[y], y === years[0], window._provisionalPlan);
   }
 
-  // Selected-plan-first dashboard: one chosen course per subject, with
-  // expandable alternatives. Stats + unmet-requirement banner on top.
+  // Year detail view — premium plan rows
   function renderYear(year, slots, isFirstYear, provisional = false) {
     const el = document.getElementById('plan-body');
     if (!slots || !Object.keys(slots).length) {
       el.innerHTML = '<p style="color:var(--g400);font-size:14px;">No recommendations returned for this year.</p>';
       return;
     }
-    const ta = window._ta || {};
     const gradCheck = window._gradCheck || [];
     const suggestedGrade = Object.values(slots).flat().find(c => c.suggested_grade)?.suggested_grade;
 
-    // ── Stat cards ──
-    const earned = ta.hs_credits_earned;
-    const pending = ta.hs_credits_in_progress;
-    const gpa = ta.rhs_gpa_provisional?.weighted ?? ta.rhs_gpa?.weighted;
-    const stats = (earned != null) ? `
-      <div class="dash-stats">
-        <div class="stat-card"><div class="stat-ic"><i data-lucide="graduation-cap"></i></div><div><div class="stat-val">${earned}</div><div class="stat-lbl">earned credits</div></div></div>
-        <div class="stat-card"><div class="stat-ic" style="background:var(--amber-light);color:#92400e;"><i data-lucide="clock"></i></div><div><div class="stat-val">${pending||0}</div><div class="stat-lbl">pending credits</div></div></div>
-        <div class="stat-card"><div class="stat-ic" style="background:var(--gold-light);color:var(--gold-dark);"><i data-lucide="trending-up"></i></div><div><div class="stat-val">${gpa ?? '—'}</div><div class="stat-lbl">${ta.has_in_progress_courses?'estimated':'weighted'} GPA</div></div></div>
-      </div>` : '';
-
-    // ── Unmet-requirement banner ──
+    // ── Requirement banner ──
     const unmet = gradCheck.filter(r => r.status !== 'met');
     const banner = provisional
-      ? `<div class="dash-alert">&#9888;<div><strong>Provisional plan.</strong> Some current courses are still in progress or need review. Options that depend on them are marked <em>Conditional</em>; confirm after final grades.</div></div>`
+      ? `<div class="dash-alert">⚠ <div><strong>Provisional plan.</strong> Some courses are in progress. Dependent options are marked <em>Conditional</em> — confirm after final grades.</div></div>`
       : (unmet.length
-          ? `<div class="dash-alert">&#9888;<div><strong>${unmet.length} graduation requirement${unmet.length!==1?'s':''} not yet met.</strong> ${esc(unmet.slice(0,3).map(r=>r.requirement).join(', '))}${unmet.length>3?'…':''} — review your plan or see <a href="#" onclick="navTo('graduation');return false;" style="color:inherit;text-decoration:underline;">Progress</a>.</div></div>`
-          : `<div class="dash-alert ok">&#10003;<div>On track — every graduation category is met by this plan.</div></div>`);
+          ? `<div class="dash-alert">⚠ <div><strong>${unmet.length} graduation requirement${unmet.length!==1?'s':''} need attention.</strong> ${esc(unmet.slice(0,3).map(r=>r.requirement).join(', '))}${unmet.length>3?'…':''} — <a href="#" onclick="navTo('graduation');return false;" style="color:inherit;text-decoration:underline;">View Progress</a>.</div></div>`
+          : `<div class="dash-alert ok">✓ <div>On track — all graduation categories covered by this plan.</div></div>`);
 
-    // ── Selected course per subject ──
     const slotOrder = ['english','math','science','social_studies','world_language','elective_1','elective_2','pe_health'];
     const ordered = [...slotOrder.filter(s => s in slots), ...Object.keys(slots).filter(s => !slotOrder.includes(s))];
 
@@ -2175,90 +2621,108 @@
       const courses = (slots[slot]||[]).filter(c => c.eligible !== false);
       const label = SLOT_LABEL[slot] || slot.replace(/_/g,' ');
       if (!courses.length) {
-        return `<div class="plan-row"><div class="plan-main"><span class="plan-subject">${label}</span>
-          <span class="plan-none">No eligible course — see Progress for options</span></div></div>`;
+        return `<div class="plan-row-v2"><div class="prv-main">
+          <span class="prv-subject">${label}</span>
+          <span class="prv-course"><span style="color:var(--amber);font-size:13px;">No eligible course — see Progress</span></span>
+          <span></span></div></div>`;
       }
-      // The backend pins any locked choice to the front, so courses[0] is selected.
       const sel = courses[0];
       const hasAlts = courses.length > 1;
       const selIsCatalog = (sel.warnings || []).some(w => /manually selected/i.test(w));
-      const catalogBadge = selIsCatalog ? '<span class="badge-conditional" style="background:#e0f2fe;color:#0369a1;border-color:#7dd3fc;">Catalog — confirm</span>' : '';
-      const badges = `${levelBadge(sel.level)}${selIsCatalog ? catalogBadge : (sel.conditional?'<span class="badge-conditional">&#9203; Conditional</span>':'')}${(sel.suggested_grade?`<span class="badge-target">&#127919; ${sel.suggested_grade} needed</span>`:'')}`;
+      let statusBadge = '';
+      if (selIsCatalog)      statusBadge = '<span class="lbadge lbadge-cat">Catalog — confirm</span>';
+      else if (sel.conditional) statusBadge = '<span class="lbadge lbadge-cond">Conditional</span>';
+      const gradeBadge = sel.suggested_grade ? `<span class="badge-target">🎯 ${sel.suggested_grade} needed</span>` : '';
       return `
-        <div class="plan-row">
-          <div class="plan-main">
-            <span class="plan-subject">${label}</span>
-            <span class="plan-course"><span class="plan-course-name">${esc(sel.name)}</span> ${badges} <span class="pc-code">${esc(sel.course_code)}</span></span>
-            <span></span>
-            <button class="plan-change" onclick="openCourseDetail('${year}','${slot}')">${hasAlts?'Change course':'Details'}</button>
+        <div class="plan-row-v2">
+          <div class="prv-main">
+            <span class="prv-subject">${label}</span>
+            <div class="prv-course">
+              <span class="prv-name" title="${esc(sel.name)}">${esc(sel.name)}</span>
+              <div class="prv-meta">
+                ${levelBadgeV2(sel.level)}
+                ${statusBadge}${gradeBadge}
+                <span class="prv-code">${esc(sel.course_code)}</span>
+              </div>
+            </div>
+            <div class="prv-actions">
+              <button class="prv-change" onclick="openCourseDetail('${year}','${slot}')">${hasAlts?'Change':'Details'}</button>
+            </div>
           </div>
         </div>`;
     }).join('');
 
     const yearNote = suggestedGrade
-      ? `<p style="font-size:12px;color:var(--g500);margin:14px 2px 0;">&#127919; Target grade <strong>${suggestedGrade}</strong> for each selected course. ${isFirstYear?'Future years assume you achieve this each year.':'This projected year assumes '+suggestedGrade+' in every prior year.'}</p>`
+      ? `<p style="font-size:12px;color:var(--g500);margin:14px 4px 0;">🎯 Target grade <strong>${suggestedGrade}</strong> for each course. ${isFirstYear?'Future years assume you achieve this.':'This projected year assumes '+suggestedGrade+' in prior years.'}</p>`
       : '';
 
-    el.innerHTML = stats + banner + `<div class="plan-list">${rows}</div>` + yearNote;
+    el.innerHTML = banner + `<div class="plan-list" style="border-radius:12px;overflow:hidden;">${rows}</div>` + yearNote;
     refreshIcons();
   }
 
-  // ── Graduation progress page ──────────────────────────────────────────────
+  // ── Graduation progress page (visual tracker) ───────────────────────────
   function renderGraduation(gradCheck, ta) {
     const el = document.getElementById('grad-tracker');
     if (!gradCheck || !gradCheck.length) { el.style.display = 'none'; return; }
     el.style.display = '';
 
-    const total = 120;
+    const total   = 120;
     const earned  = ta?.hs_credits_earned ?? 0;
     const pending = ta?.hs_credits_in_progress ?? 0;
-    const remaining = Math.max(total - earned - pending, 0);
-    const pctEarned  = Math.min(100, earned / total * 100);
-    const pctPending = Math.min(100 - pctEarned, pending / total * 100);
+    const rem     = Math.max(total - earned - pending, 0);
+    const pctE    = Math.min(100, earned  / total * 100).toFixed(1);
+    const pctP    = Math.min(100 - parseFloat(pctE), pending / total * 100).toFixed(1);
 
-    // Category bars (exclude the Total Credits summary row — shown in the header)
     const cats = gradCheck.filter(r => r.requirement !== 'Total Credits');
-    const catRows = cats.map(r => {
-      const req = r.required || 1;
-      const pct = Math.min(100, (r.earned / req) * 100);
+
+    const statusLabel = (s) => {
+      if (s === 'met')      return { txt:'Completed',   cls:'met' };
+      if (s === 'partial')  return { txt:'In progress', cls:'partial' };
+      return                       { txt:'Action required', cls:'not_met' };
+    };
+
+    const reqCards = cats.map(r => {
+      const req  = r.required || 1;
       const shown = (typeof r.earned === 'number' && r.earned % 1 === 0) ? r.earned : (r.earned ?? 0);
-      return `<div class="gp-cat">
-        <span class="gp-cat-name">${esc(r.requirement)}</span>
-        <div class="gp-bar ${r.status}"><span style="width:${pct}%"></span></div>
-        <span class="gp-cat-val">${shown} / ${r.required ?? '—'}</span>
-      </div>`;
+      const pctEarned  = Math.min(100, (shown / req) * 100).toFixed(1);
+      const sl   = statusLabel(r.status);
+      return `
+        <div class="greq-card">
+          <div class="greq-top">
+            <span class="greq-name">${esc(r.requirement)}</span>
+            <span class="greq-status ${sl.cls}">${sl.txt}</span>
+          </div>
+          <div class="greq-seg-bar">
+            <div class="greq-seg greq-seg-earned" style="width:${pctEarned}%"></div>
+          </div>
+          <div class="greq-credits">
+            <span><strong>${shown}</strong> earned</span>
+            <span>of <strong>${r.required ?? '—'}</strong> required</span>
+          </div>
+          ${r.note ? `<div class="greq-note">${esc(r.note)}</div>` : ''}
+        </div>`;
     }).join('');
 
-    // Required actions — derived from unmet categories + any provisional note
-    const unmet = cats.filter(r => r.status !== 'met');
-    const actions = unmet.length
-      ? unmet.map(r => `<div class="gp-action todo"><span class="ga-ic">&#9888;</span>
-          <div><strong>${esc(r.requirement)}</strong> — ${esc(r.note)}</div></div>`).join('')
-      : `<div class="gp-action"><span class="ga-ic" style="color:var(--green)">&#10003;</span> All graduation categories are on track.</div>`;
-
     el.innerHTML = `
-      <div class="gp-head">
-        <div class="gp-title"><i data-lucide="graduation-cap"></i> Graduation progress</div>
-        <button class="gp-export" onclick="window.print()">&#128229; Export plan</button>
-      </div>
-      <div class="gp-sub">${earned} of ${total} credits earned${pending?` &nbsp;+&nbsp; ${pending} pending`:''} &nbsp;·&nbsp; ${remaining} remaining after pending</div>
-      <div class="gp-overall">
-        <span class="seg-earned" style="width:${pctEarned}%"></span>
-        <span class="seg-pending" style="width:${pctPending}%"></span>
-      </div>
-      <div class="gp-legend">
-        <span><span class="dot" style="background:var(--blue)"></span>Earned credits</span>
-        <span><span class="dot" style="background:var(--blue-mid)"></span>Pending credits</span>
-        <span><span class="dot" style="background:var(--g200)"></span>Remaining credits</span>
-      </div>
-      <div class="gp-cols">
-        <div>
-          <div class="gp-actions-title">By requirement category</div>
-          ${catRows}
+      <div class="grad-v2">
+        <div class="grad-v2-header">
+          <div class="gv2-title"><i data-lucide="graduation-cap"></i> Graduation Progress</div>
+          <div class="gv2-sub">${earned} of ${total} credits earned · ${pending > 0 ? pending+' pending · ' : ''}${rem} remaining</div>
+          <div class="gv2-bar-wrap">
+            <div class="gv2-bar">
+              <div class="gv2-seg gv2-seg-earned"  style="width:${pctE}%"></div>
+              <div class="gv2-seg gv2-seg-pending" style="width:${pctP}%"></div>
+            </div>
+            <div class="gv2-legend">
+              <span><span class="gv2-dot" style="background:#fff"></span>Earned (${earned} cr)</span>
+              ${pending > 0 ? `<span><span class="gv2-dot" style="background:rgba(255,255,255,.45)"></span>Pending (${pending} cr)</span>` : ''}
+              <span><span class="gv2-dot" style="background:rgba(255,255,255,.2)"></span>Remaining (${rem} cr)</span>
+            </div>
+          </div>
+          <button class="gv2-export" onclick="window.print()">⬇ Export plan</button>
         </div>
-        <div>
-          <div class="gp-actions-title">${unmet.length?'Required actions':'Status'}</div>
-          ${actions}
+        <div class="greq-col-grid">
+          ${reqCards}
         </div>
       </div>`;
     refreshIcons();
@@ -2313,48 +2777,71 @@
     const concurrent = (c.corequisites||[]).join('; ') || (c.warnings||[]).find(w=>/concurrent/i.test(w)) || '';
 
     document.getElementById('cm-title').textContent = c.name;
+    // ── Premium v2 banner ──
+    const bannerClass = isCatalogCourse ? 'catalog' : (!c.eligible ? (isReviewRequired ? 'review' : 'ineligible') : (c.conditional ? 'conditional' : 'eligible'));
+    const bannerIcons = { eligible:'✓', conditional:'⏱', catalog:'📋', ineligible:'✕', review:'?' };
+    document.getElementById('cm-banner').innerHTML = `
+      <div class="mv2-banner ${bannerClass}">
+        <div class="mv2-banner-ic">${bannerIcons[bannerClass]||'ℹ'}</div>
+        <div class="mv2-banner-txt">
+          <div class="mv2-course-name">${esc(c.name)}</div>
+          <div class="mv2-course-meta">
+            ${levelBadgeV2(c.level)}
+            <span style="font-family:monospace;font-size:11px;color:var(--g400);">${esc(c.course_code)}</span>
+            <span style="font-size:11px;color:var(--g500);">${c.credits||5} credits</span>
+          </div>
+          <div class="mv2-status-label">${statusTxt}</div>
+        </div>
+      </div>`;
+
+    // ── Alternative course cards ──
     const alts = courses.map((a,i) => {
       const aIsCatalog = (a.warnings || []).some(w => /manually selected/i.test(w));
       const aIsReview  = (a.blocking_reasons || []).some(r => /not in automated review/i.test(r));
       let altBadge = '';
-      if (aIsCatalog) altBadge = '<span class="badge-conditional" style="background:#e0f2fe;color:#0369a1;border-color:#7dd3fc;">Catalog</span>';
+      if (aIsCatalog) altBadge = '<span class="lbadge lbadge-cat">Catalog</span>';
       else if (!a.eligible) altBadge = aIsReview
-        ? '<span class="badge-conditional" style="background:var(--g100);color:var(--g500);border-color:var(--g300);">Review Req.</span>'
-        : '<span class="badge-conditional" style="background:var(--red-light);color:var(--red);border-color:#fca5a5;">Not Eligible</span>';
-      else if (a.conditional) altBadge = '<span class="badge-conditional">&#9203; Conditional</span>';
+        ? '<span class="lbadge" style="background:var(--g100);color:var(--g500);">Review Req.</span>'
+        : '<span class="lbadge" style="background:var(--warning-bg);color:var(--warning-txt);">Not Eligible</span>';
+      else if (a.conditional) altBadge = '<span class="lbadge lbadge-cond">Conditional</span>';
       return `
-      <div class="md-alt ${i===pick?'selected':''}" onclick="pickAlt(${i})">
-        <span class="radio"></span>
-        <div style="flex:1;">
-          <div class="an">${esc(a.name)} ${levelBadge(a.level)} ${altBadge}</div>
-          ${a.reason?`<div class="ar">${esc(a.reason)}</div>`:''}
+      <div class="mv2-alt-card ${i===pick?'selected':''}" onclick="pickAlt(${i})">
+        <div class="mv2-alt-radio"></div>
+        <div style="flex:1;min-width:0;">
+          <div class="mv2-alt-name">${esc(a.name)} ${levelBadgeV2(a.level)} ${altBadge}</div>
+          <div class="mv2-alt-sub">${esc(a.course_code)}${a.credits ? ' · '+a.credits+' cr' : ''}${a.reason ? ' — '+esc(a.reason) : ''}</div>
         </div>
-        <span class="pc-code" style="align-self:center;">${esc(a.course_code)}</span>
       </div>`;
     }).join('');
 
     const catalogSearchSection = isElective ? `
-      <div style="margin-top:16px;border-top:1px solid var(--g100);padding-top:14px;">
-        <div class="md-alts-title">Browse all catalog courses for this slot</div>
-        <input type="text" id="catalog-search-input" placeholder="Search by name or code…"
-          style="width:100%;padding:8px 10px;border:1px solid var(--g300);border-radius:6px;font-size:13px;margin-bottom:8px;"
-          oninput="filterCatalogModal(this.value)">
-        <div id="catalog-search-results" style="max-height:180px;overflow-y:auto;"></div>
+      <div class="mv2-catalog-search">
+        <div class="mv2-section-title">Browse catalog courses</div>
+        <input class="mv2-catalog-input" type="text" id="catalog-search-input"
+          placeholder="Search by name or code…" oninput="filterCatalogModal(this.value)">
+        <div id="catalog-search-results" style="max-height:200px;overflow-y:auto;margin-top:8px;"></div>
       </div>` : '';
 
+    // ── Notes ──
+    const notes = [
+      c.constraints?.requires_study_hall ? '<div class="mv2-note">⚠ <span>Requires a free Study Hall period.</span></div>' : '',
+      concurrent ? `<div class="mv2-note">ℹ <span>${esc(concurrent)}</span></div>` : '',
+      interim    ? `<div class="mv2-note">⏱ <span>${esc(interim)}</span></div>` : '',
+    ].filter(Boolean).join('');
+
     document.getElementById('cm-body').innerHTML = `
-      <div>
-        <div class="md-attr"><span class="k">Status</span><span class="v" style="color:${statusCol}">${statusTxt}</span></div>
-        <div class="md-attr"><span class="k">Level</span><span class="v">${esc(c.level||'—')}</span></div>
-        <div class="md-attr"><span class="k">Prerequisite</span><span class="v">${esc(threshold)}</span></div>
-        ${c.suggested_grade?`<div class="md-attr"><span class="k">Target grade</span><span class="v">${esc(c.suggested_grade)}</span></div>`:''}
-        <div class="md-attr"><span class="k">Credit value</span><span class="v">${c.credits||5} credits</span></div>
-        ${c.constraints?.requires_study_hall?`<div class="md-note">&#9888; Requires a free Study Hall period in your schedule.</div>`:''}
-        ${concurrent?`<div class="md-note">&#8505; ${esc(concurrent)}</div>`:''}
-        ${interim?`<div class="md-note">&#9203; ${esc(interim)}</div>`:''}
+      <div class="mv2-section">
+        <div class="mv2-section-title">Course details</div>
+        <div class="mv2-info-grid">
+          <div class="mv2-info-cell"><div class="mv2-info-k">Level</div><div class="mv2-info-v">${esc(c.level||'—')}</div></div>
+          <div class="mv2-info-cell"><div class="mv2-info-k">Credits</div><div class="mv2-info-v">${c.credits||5}</div></div>
+          ${c.suggested_grade ? `<div class="mv2-info-cell"><div class="mv2-info-k">Target grade</div><div class="mv2-info-v">${esc(c.suggested_grade)}</div></div>` : ''}
+        </div>
+        ${threshold && threshold !== 'No prerequisite' ? `<div class="mv2-prereq" style="margin-top:10px;">📋 <strong>Prerequisite:</strong> ${esc(threshold)}</div>` : ''}
+        ${notes}
       </div>
-      <div>
-        <div class="md-alts-title">Choose a course for this slot</div>
+      <div class="mv2-section">
+        <div class="mv2-section-title">Choose a course for this slot</div>
         ${alts}
         ${catalogSearchSection}
       </div>`;
@@ -2414,8 +2901,9 @@
       planData = data.plan;
       closeCourseDetail();
       renderResults(data, window._provisionalPlan);
+      showToast('Catalog course added', 'Confirm eligibility with your counselor.', 'info');
     } catch (e) {
-      alert('Could not update the plan: ' + e.message);
+      showToast('Update failed', e.message, 'error', 6000);
     } finally {
       saveBtn.disabled = false; saveBtn.textContent = 'Save selection';
     }
@@ -2444,7 +2932,8 @@
   // the graduation tracker recomputes (DEF-02 / DEF-03).
   async function saveSelection() {
     const { year, slot, pick, courses } = _modalCtx;
-    (planSelections[year] || (planSelections[year] = {}))[slot] = courses[pick].course_code;
+    const chosen = courses[pick];
+    (planSelections[year] || (planSelections[year] = {}))[slot] = chosen.course_code;
     const saveBtn = document.getElementById('cm-save');
     saveBtn.disabled = true; saveBtn.innerHTML = '<div class="spin"></div> Updating…';
     try {
@@ -2458,9 +2947,10 @@
       allPathways[activePathway] = data;
       planData = data.plan;
       closeCourseDetail();
-      renderResults(data, window._provisionalPlan);   // re-render dashboard + graduation from the recomputed plan
+      renderResults(data, window._provisionalPlan);
+      showToast('Selection saved', `${esc(chosen.name)} locked into your plan.`, 'success');
     } catch (e) {
-      alert('Could not update the plan: ' + e.message);
+      showToast('Update failed', e.message, 'error', 6000);
     } finally {
       saveBtn.disabled = false; saveBtn.textContent = 'Save selection';
     }
@@ -2478,6 +2968,16 @@
     if (l.includes('hon'))  return `<span class="badge badge-hon">${level}</span>`;
     if (l.includes('cp'))   return `<span class="badge badge-cp">${level}</span>`;
     return `<span class="badge badge-other">${level}</span>`;
+  }
+
+  // Premium v2 level badge
+  function levelBadgeV2(level) {
+    if (!level) return '';
+    const l = level.toLowerCase();
+    if (l.includes('ap'))  return `<span class="lbadge lbadge-ap">${esc(level)}</span>`;
+    if (l.includes('hon')) return `<span class="lbadge lbadge-hon">${esc(level)}</span>`;
+    if (l.includes('cp'))  return `<span class="lbadge lbadge-cp">${esc(level)}</span>`;
+    return `<span class="lbadge lbadge-oth">${esc(level)}</span>`;
   }
 
   function courseRow(c, rank, maxScore) {
