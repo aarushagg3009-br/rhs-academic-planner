@@ -30,10 +30,14 @@ def _mock_claude(courses: list[dict], monkeypatch):
     monkeypatch.setattr(recommender_api.httpx, "post", _fake_post)
 
 
-# Minimal structurally valid PDF stub: header + one object + %%EOF.
-# Passes signature, size, and %%EOF validation so the mocked provider is reached.
+# Genuinely valid synthetic PDF accepted by pypdf: header + xref + startxref + %%EOF.
 # Content is irrelevant — the provider is monkeypatched and returns synthetic JSON.
-_MIN_PDF_B64 = "JVBERi0xLjAKMSAwIG9iago8PC9UeXBlL0NhdGFsb2c+PgplbmRvYmoKJSVFT0YK"
+_MIN_PDF_B64 = (
+    "JVBERi0xLjQKMSAwIG9iago8PC9UeXBlIC9DYXRhbG9nIC9QYWdlcyAyIDAgUj4+CmVuZG9iagoy"
+    "IDAgb2JqCjw8L1R5cGUgL1BhZ2VzIC9LaWRzIFtdIC9Db3VudCAwPj4KZW5kb2JqCnhyZWYKMCAz"
+    "CjAwMDAwMDAwMDAgNjU1MzUgZiAKMDAwMDAwMDAwOSAwMDAwMCBuIAowMDAwMDAwMDU4IDAwMDAw"
+    "IG4gCnRyYWlsZXIKPDwvU2l6ZSAzIC9Sb290IDEgMCBSPj4Kc3RhcnR4cmVmCjExMAolJUVPRg=="
+)
 _BODY = {"files": [{"name": "wams.pdf", "data": _MIN_PDF_B64}]}
 
 

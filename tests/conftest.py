@@ -19,7 +19,16 @@ from recommender_api import app  # noqa: E402
 
 @pytest.fixture(scope="session")
 def rules() -> dict:
+    """Base rules only (134 courses). Use merged_rules for the full 227-course catalog."""
     return json.loads((ROOT / "RHS_POS_2026-2027_rules.json").read_text(encoding="utf-8"))
+
+
+@pytest.fixture(scope="session")
+def merged_rules() -> dict:
+    """Full merged catalog (227 courses) including overlay new_courses and credit_variants."""
+    from catalog_loader import load_merged_rules
+    base = json.loads((ROOT / "RHS_POS_2026-2027_rules.json").read_text(encoding="utf-8"))
+    return load_merged_rules(base)
 
 
 @pytest_asyncio.fixture

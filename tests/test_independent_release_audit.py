@@ -57,12 +57,12 @@ def test_graduation_total_reconciles_transcript(http,code,credits):
 
 @pytest.mark.parametrize("grade",[9,10,11,12])
 @pytest.mark.parametrize("tier",["state_flagship","ivy_top10","community_college"])
-def test_plan_years_and_valid_selected_courses(http,rules,grade,tier):
+def test_plan_years_and_valid_selected_courses(http,merged_rules,grade,tier):
     r=post(http,grade=grade,target_tier=tier)
     assert r.status_code==200
     plan=r.json()["plan"]
     assert set(plan)=={f"grade_{g}" for g in range(grade,13)}
-    catalog={c["course_code"]:c for c in rules["courses"]}
+    catalog={c["course_code"]:c for c in merged_rules["courses"]}
     for y,slots in plan.items():
         picks=[v[0] for v in slots.values() if v]
         assert len({c["course_code"] for c in picks})==len(picks)

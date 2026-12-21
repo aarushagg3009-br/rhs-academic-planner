@@ -18,6 +18,7 @@ from fastapi import Path as FPath
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, field_validator
 
+from catalog_loader import load_merged_rules
 from evaluator import _load, evaluate
 from recommender import build_slate, build_multi_year_plan, check_graduation, needs_math_support, TIER_GRADE_TARGET
 from transcript_analysis import (
@@ -37,7 +38,7 @@ _rules_path = os.environ.get(
     str(Path(__file__).parent / "RHS_POS_2026-2027_rules.json"),
 )
 try:
-    _rules: dict = _load(_rules_path)
+    _rules: dict = load_merged_rules(_load(_rules_path))
 except FileNotFoundError as exc:
     raise RuntimeError(
         f"Rules file not found: {_rules_path}. Set RHS_RULES_PATH in .env"
@@ -258,6 +259,12 @@ class StudentProfile(BaseModel):
         default=None,
         description="Locked course choices per year: {'grade_11': {'math': '3070'}}. Rebuilds the plan with these fixed, revalidating concurrent prereqs and downstream years.",
     )
+    school_year_start: Optional[int] = Field(
+        default=None,
+        ge=2020,
+        le=2050,
+        description="Fall start year of the school year the student is entering (e.g. 2026 for 2026-27). Used to enforce biannual course availability. If omitted, rotation is flagged for counselor confirmation.",
+    )
 
 
 class EvaluateRequest(BaseModel):
@@ -300,7 +307,7 @@ def list_courses(
     if department:
         courses = [c for c in courses if c.get("department", "").lower() == department.lower()]
     if level:
-        courses = [c for c in courses if c.get("level", "").lower() == level.lower()]
+        courses = [c for c in courses if (c.get("level") or "").lower() == level.lower()]
     return [
         {
             "course_code": c["course_code"],
@@ -309,6 +316,11 @@ def list_courses(
             "level": c.get("level", ""),
             "credits": c.get("credits", 0),
             "grade_levels": c.get("grade_levels", []),
+            "validation_tier": c.get("validation_tier", "full"),
+            "recommendation_mode": c.get("recommendation_mode", "preserve_existing"),
+            "source_pdf_page": (c.get("source") or {}).get("pdf_page"),
+            "prerequisite_text": (c.get("source") or {}).get("prerequisite_text"),
+            "grade_levels_policy": c.get("grade_levels_policy"),
         }
         for c in courses
     ]
@@ -362,6 +374,18 @@ def evaluate_course(
 
 _CATALOG_BY_CODE = {c["course_code"].upper(): c for c in _rules.get("courses", [])}
 
+# Mutually exclusive credit variant lookup (built from merged catalog).
+# variant_code → parent_code for all credit variants that share a parent.
+_VARIANT_PARENT: dict[str, str] = {}
+_MUTEX_CODES: set[str] = set()  # all codes involved in mutual exclusivity groups
+for _c in _rules.get("courses", []):
+    if _c.get("parent_course_code") and _c.get("mutually_exclusive_with_parent_in_same_year"):
+        _vc = _c["course_code"].upper()
+        _pc = _c["parent_course_code"].upper()
+        _VARIANT_PARENT[_vc] = _pc
+        _MUTEX_CODES.add(_vc)
+        _MUTEX_CODES.add(_pc)
+
 # Supported synthetic PE/Health transcript identifiers (QA-011). These marking-
 # period / year-level records aren't in the catalog but are legitimate, so they
 # are recognized by *validated format only* — never by a "PE"/"HLTH" prefix or a
@@ -384,7 +408,13 @@ def _enrich_for_analysis(entry: dict) -> dict:
     if out.get("credits") is None:
         out["credits"] = cat.get("credits", 0)
     out.setdefault("department", cat.get("department", ""))
-    out.setdefault("level", cat.get("level", ""))
+    # If the catalog explicitly stores level=None (unresolved CP/AP choice), mark
+    # level_unresolved so rhs_gpa() does not silently default to CP weighting.
+    if cat and "level" in cat and cat["level"] is None:
+        out["level_unresolved"] = True
+        out.setdefault("level", "")  # collapse None to empty string
+    else:
+        out.setdefault("level", cat.get("level", ""))
     out.setdefault("grading", cat.get("grading", ""))
     out.setdefault("constraints", cat.get("constraints", {}))
     # PE code/year consistency: PE9-* codes must be in grade year 9, etc.
@@ -484,13 +514,12 @@ def recommend(profile: StudentProfile) -> dict:
                     tx_dicts.append(e)
                     continue
 
-        # --- Future-year exclusion: a completed course whose grade_level is at or
-        # above the student's entering grade cannot have been completed. Mark it as
-        # future so it is excluded from GPA, credits, graduation and prereqs.
-        # Legitimate current-year in-progress records (grade_level == entering) are kept.
+        # --- Future-year exclusion: any record whose grade_level exceeds the
+        # student's entering grade cannot be real history and must not contribute
+        # to GPA, credits, graduation, or prerequisite evaluation — regardless of
+        # status. Current-year records (grade_level == entering) are always kept.
         entering = profile.student_grade
-        if (glevel >= 9 and glevel > entering
-                and str(e.get("status","")).lower() != "in_progress"):
+        if glevel >= 9 and glevel > entering:
             e = {**e, "credits": 0, "_future_year": True}
 
         # --- provisional_grade=True + completed (QA-024) ---
@@ -595,6 +624,28 @@ def recommend(profile: StudentProfile) -> dict:
             new_tx.append(e)
 
     tx_dicts = new_tx
+
+    # --- Mutually exclusive credit variants (same grade year) ---
+    # A parent course (e.g. 7464) and any of its credit variants (7464_2.0, 7464_4.0),
+    # or two variants of the same parent, cannot appear in the same grade year.
+    _mutex_year_seen: dict[tuple[str, int], str] = {}  # (canonical_parent, year) → code
+    for _e in tx_dicts:
+        _mc = str(_e.get("course_code", "")).strip().upper()
+        _mgl = _glevel(_e)
+        if _mc not in _MUTEX_CODES:
+            continue
+        _canonical = _VARIANT_PARENT.get(_mc, _mc)  # variant→parent; parent→itself
+        _mkey = (_canonical, _mgl)
+        if _mkey in _mutex_year_seen and _mutex_year_seen[_mkey] != _mc:
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    f"Courses '{_mc}' and '{_mutex_year_seen[_mkey]}' are mutually exclusive "
+                    f"credit variants of '{_canonical}' and cannot both appear in grade {_mgl}. "
+                    f"Submit only one."
+                ),
+            )
+        _mutex_year_seen[_mkey] = _mc
 
     # --- PE/Health year-total cap (QA-023 + QA-033) ---
     # Full-year PE (PE9 catalog + synthetic) + marking-period codes (PE9-1..4)
@@ -713,6 +764,7 @@ def recommend(profile: StudentProfile) -> dict:
         profile.target_tier,
         preferred_language=profile.preferred_language,
         selections=profile.selections,
+        school_year_start=profile.school_year_start,
     )
     filtered = {
         year: {
@@ -771,7 +823,7 @@ def recommend_full(profile: StudentProfile) -> dict:
     entering = profile.student_grade
     tx_dicts = [
         e.model_dump() for e in profile.transcript
-        if not (int(e.grade_level or 0) > entering and e.status != "in_progress")
+        if int(e.grade_level or 0) <= entering
     ]
     return build_multi_year_plan(
         _rules,
@@ -781,6 +833,7 @@ def recommend_full(profile: StudentProfile) -> dict:
         profile.target_tier,
         preferred_language=profile.preferred_language,
         selections=profile.selections,
+        school_year_start=profile.school_year_start,
     )
 
 
@@ -879,6 +932,27 @@ def parse_transcript(body: ParseTranscriptRequest) -> dict:
         tail = decoded[-1024:] if len(decoded) >= 1024 else decoded
         if b"%%EOF" not in tail:
             raise HTTPException(status_code=415, detail=f"File '{f.name}' appears to be an incomplete PDF (missing %%EOF).")
+        # Require at least one object end marker. A file with only the PDF header and
+        # %%EOF but no object structure (e.g. `%PDF-1.7\nnot a PDF\n%%EOF`) is not a
+        # valid PDF document and must be rejected before the provider is called.
+        if b"endobj" not in decoded:
+            raise HTTPException(
+                status_code=415,
+                detail=f"File '{f.name}' is not a valid PDF (no object structure found).",
+            )
+        # Deep structural validation using pypdf. Catches malformed files that contain
+        # all the right byte patterns but lack a valid PDF document structure (e.g.
+        # missing xref/startxref). strict=False preserves support for scanned PDFs
+        # with minor spec deviations.
+        try:
+            import io as _io
+            import pypdf as _pypdf
+            _pypdf.PdfReader(_io.BytesIO(decoded), strict=False)
+        except Exception as _pdf_exc:
+            raise HTTPException(
+                status_code=415,
+                detail=f"File '{f.name}' is not a readable PDF document: {_pdf_exc}",
+            )
         _validated.append((f, decoded))
 
     all_courses: list[dict] = []
