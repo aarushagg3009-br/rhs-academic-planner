@@ -2480,6 +2480,20 @@
   // ── Star rating & feedback ──────────────────────────────────────────────────
   let selectedRating = 0;
 
+  // Shared submission state — prevents double-POST from either form in the same session.
+  let _feedbackSubmitted = false;
+  let _feedbackInFlight  = false;
+
+  function _applyFeedbackSuccess() {
+    _feedbackSubmitted = true;
+    document.getElementById('feedback-msg').innerHTML =
+      '<div class="alert alert-ok">&#10003;&nbsp;Thanks for your feedback!</div>';
+    document.getElementById('feedback-btn').style.display = 'none';
+    document.getElementById('fm-msg').innerHTML =
+      '<div class="alert alert-ok">&#10003;&nbsp;Thanks for your feedback!</div>';
+    document.getElementById('fm-submit-btn').style.display = 'none';
+  }
+
   function renderStars(selected) {
     document.getElementById('star-row').innerHTML = [1,2,3,4,5].map(n =>
       `<button onclick="selectRating(${n})" title="${n} star${n>1?'s':''}" style="
@@ -2494,11 +2508,13 @@
   }
 
   async function submitFeedback() {
+    if (_feedbackInFlight || _feedbackSubmitted) return;
     if (!selectedRating) {
       document.getElementById('feedback-msg').innerHTML =
         '<div class="alert alert-err">&#9888;&nbsp;Please select a star rating first.</div>';
       return;
     }
+    _feedbackInFlight = true;
     const btn = document.getElementById('feedback-btn');
     btn.disabled = true;
     btn.textContent = 'Submitting...';
@@ -2513,20 +2529,18 @@
         }),
       });
       if (!res.ok) throw new Error();
-      document.getElementById('feedback-msg').innerHTML =
-        '<div class="alert alert-ok">&#10003;&nbsp;Thanks for your feedback!</div>';
-      btn.style.display = 'none';
+      _applyFeedbackSuccess();
     } catch {
       document.getElementById('feedback-msg').innerHTML =
         '<div class="alert alert-err">&#9888;&nbsp;Could not submit. Please try again.</div>';
       btn.disabled = false;
       btn.textContent = 'Submit Feedback';
+      _feedbackInFlight = false;
     }
   }
 
   // ── Feedback modal ──────────────────────────────────────────────────────────
   let fmSelectedRating = 0;
-  let fmSubmitted = false;
 
   function renderModalStars(selected) {
     document.getElementById('fm-star-row').innerHTML = [1,2,3,4,5].map(n =>
@@ -2545,7 +2559,7 @@
     const modal = document.getElementById('feedback-modal');
     modal.classList.add('open');
     document.body.style.overflow = 'hidden';
-    if (!fmSubmitted) {
+    if (!_feedbackSubmitted) {
       fmSelectedRating = 0;
       document.getElementById('fm-comment').value = '';
       document.getElementById('fm-char-count').textContent = '0 / 1000';
@@ -2565,11 +2579,13 @@
   }
 
   async function submitFeedbackModal() {
+    if (_feedbackInFlight || _feedbackSubmitted) return;
     if (!fmSelectedRating) {
       document.getElementById('fm-msg').innerHTML =
         '<div class="alert alert-err">&#9888;&nbsp;Please select a star rating first.</div>';
       return;
     }
+    _feedbackInFlight = true;
     const btn = document.getElementById('fm-submit-btn');
     btn.disabled = true;
     btn.textContent = 'Submitting...';
@@ -2584,15 +2600,13 @@
         }),
       });
       if (!res.ok) throw new Error(res.status);
-      fmSubmitted = true;
-      document.getElementById('fm-msg').innerHTML =
-        '<div class="alert alert-ok">&#10003;&nbsp;Thanks for your feedback!</div>';
-      btn.style.display = 'none';
+      _applyFeedbackSuccess();
     } catch {
       document.getElementById('fm-msg').innerHTML =
         '<div class="alert alert-err">&#9888;&nbsp;Could not submit. Please try again.</div>';
       btn.disabled = false;
       btn.textContent = 'Submit Feedback';
+      _feedbackInFlight = false;
     }
   }
 
@@ -2748,12 +2762,18 @@
     el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     setActiveNav('plan');
 
-    // Reset feedback form
+    // Reset feedback form for new plan — clear shared submission state
+    _feedbackSubmitted = false;
+    _feedbackInFlight  = false;
     selectedRating = 0;
+    fmSelectedRating = 0;
     document.getElementById('feedback-comment').value = '';
     document.getElementById('feedback-msg').innerHTML = '';
+    document.getElementById('fm-msg').innerHTML = '';
     const fbBtn = document.getElementById('feedback-btn');
     fbBtn.disabled = false; fbBtn.style.display = ''; fbBtn.textContent = 'Submit Feedback';
+    const fmBtn = document.getElementById('fm-submit-btn');
+    fmBtn.disabled = false; fmBtn.style.display = ''; fmBtn.textContent = 'Submit Feedback';
     renderStars(0);
     document.getElementById('feedback-section').style.display = 'block';
   }
