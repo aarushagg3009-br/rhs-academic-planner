@@ -448,6 +448,10 @@ def build_slate(
     tx = Transcript(enriched_transcript)
     results: dict[str, list[CourseRecommendation]] = {s: [] for s in SLOTS}
 
+    # Reverse lookup: course_code → slot the student explicitly locked it into.
+    # Used to honour elective-slot overrides (e.g. Ceramics I locked into elective_2).
+    locked_slot_by_code: dict[str, str] = {v: k for k, v in (locked or {}).items()}
+
     ap_limit = rules.get("scheduling_rules", {}).get("ap_limits_by_grade", {})
     grade_ap_cap = ap_limit.get(str(student_grade))  # None means no cap
 
@@ -520,6 +524,13 @@ def build_slate(
             }
 
         slot = _slot_for_course(course)
+        # When a student explicitly locks an elective course into the other elective
+        # slot (e.g. Ceramics I → elective_2 instead of its natural elective_1),
+        # honour that choice so the course lands in the requested slot.
+        if code in locked_slot_by_code:
+            locked_in = locked_slot_by_code[code]
+            if locked_in.startswith("elective") and slot.startswith("elective"):
+                slot = locked_in
         score = _score_course(course, career_tracks, target_tier)
 
         # Language continuity bonus — strongly prefer continuing a started language

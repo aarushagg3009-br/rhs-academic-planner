@@ -793,6 +793,16 @@
         </div>
 
         <div class="fgroup">
+          <label for="school-year">Planning Year</label>
+          <select id="school-year">
+            <option value="2025">2025–2026</option>
+            <option value="2026" selected>2026–2027</option>
+            <option value="2027">2027–2028</option>
+            <option value="2028">2028–2029</option>
+          </select>
+        </div>
+
+        <div class="fgroup">
           <label for="target-tier">College Target</label>
           <select id="target-tier">
             <option value="ivy_top10">Ivy / Top 10</option>
@@ -1865,7 +1875,7 @@
       });
     });
 
-    const curYear = new Date().getFullYear();
+    const schoolYearStart = parseInt(document.getElementById('school-year')?.value) || new Date().getFullYear();
     const years = [9, 10, 11, 12].map(g => {
       const courses = byGrade[g];
       const hasIP = courses.some(c => c.status === 'in_progress');
@@ -1873,7 +1883,7 @@
       if (g < startPlan) label = hasIP ? 'In progress' : (courses.length ? 'Completed' : 'Not in plan');
       else if (g === startPlan) label = hasIP ? 'In progress' : 'Planned';
       else label = 'Projected';
-      const yr = curYear + (g - sg);
+      const yr = schoolYearStart + (g - sg);
       return { grade: g, academicYear: `${yr}–${String(yr + 1).slice(2)}`, label, plannedCredits: null, courses };
     });
 
@@ -2042,9 +2052,14 @@
     if (ta && (ta.hs_credits_attempted > 0 || ta.has_in_progress_courses)) {
       const g  = ta.rhs_gpa || {};
       const gp = ta.rhs_gpa_provisional;
-      const gpaLine = g.weighted != null
-        ? `Weighted GPA <strong>${g.weighted}</strong> · Unweighted <strong>${g.unweighted}</strong> <span style="color:var(--g400)">(completed courses)</span>`
-        : 'GPA not yet available';
+      let gpaLine;
+      if (g.weighted != null) {
+        gpaLine = `Weighted GPA <strong>${g.weighted}</strong> · Unweighted <strong>${g.unweighted}</strong> <span style="color:var(--g400)">(completed courses)</span>`;
+      } else if (g.gpa_incomplete) {
+        gpaLine = `Unweighted GPA <strong>${g.unweighted ?? '—'}</strong> · <span style="color:var(--amber)">Weighted GPA incomplete — one or more course levels unresolved; confirm with counselor</span>`;
+      } else {
+        gpaLine = 'GPA not yet available';
+      }
       const provLine = gp && gp.weighted != null
         ? `<div style="margin-top:4px;color:#92400e;">Provisional with in-progress grades: weighted <strong>${gp.weighted}</strong></div>`
         : '';
@@ -2267,10 +2282,25 @@
   }
 
   function renderCourseDetail() {
-    const { courses, pick } = _modalCtx;
+    const { year, slot, courses, pick } = _modalCtx;
     const c = courses[pick];
-    const statusTxt = c.conditional ? 'Conditionally eligible' : 'Eligible';
-    const statusCol = c.conditional ? 'var(--gold-dark)' : 'var(--green)';
+    const isCatalogCourse = (c.warnings || []).some(w => /manually selected/i.test(w));
+    const isReviewRequired = (c.blocking_reasons || []).some(r => /not in automated review/i.test(r));
+    let statusTxt, statusCol;
+    if (isCatalogCourse) {
+      statusTxt = 'Catalog Course — confirm with counselor';
+      statusCol = 'var(--blue)';
+    } else if (!c.eligible) {
+      statusTxt = isReviewRequired ? 'Review Required' : 'Not Eligible';
+      statusCol = isReviewRequired ? 'var(--g500)' : 'var(--red)';
+    } else if (c.conditional) {
+      statusTxt = 'Conditional';
+      statusCol = 'var(--amber)';
+    } else {
+      statusTxt = 'Eligible';
+      statusCol = 'var(--green)';
+    }
+    const isElective = slot && slot.startsWith('elective');
     // Actual prerequisite (from the course definition, shown even when met) vs
     // the recommended college-readiness target grade — kept as separate rows.
     const threshold = (c.prereq_summary && c.prereq_summary !== 'None')
@@ -2280,15 +2310,34 @@
     const concurrent = (c.corequisites||[]).join('; ') || (c.warnings||[]).find(w=>/concurrent/i.test(w)) || '';
 
     document.getElementById('cm-title').textContent = c.name;
-    const alts = courses.map((a,i) => `
+    const alts = courses.map((a,i) => {
+      const aIsCatalog = (a.warnings || []).some(w => /manually selected/i.test(w));
+      const aIsReview  = (a.blocking_reasons || []).some(r => /not in automated review/i.test(r));
+      let altBadge = '';
+      if (aIsCatalog) altBadge = '<span class="badge-conditional" style="background:#e0f2fe;color:#0369a1;border-color:#7dd3fc;">Catalog</span>';
+      else if (!a.eligible) altBadge = aIsReview
+        ? '<span class="badge-conditional" style="background:var(--g100);color:var(--g500);border-color:var(--g300);">Review Req.</span>'
+        : '<span class="badge-conditional" style="background:var(--red-light);color:var(--red);border-color:#fca5a5;">Not Eligible</span>';
+      else if (a.conditional) altBadge = '<span class="badge-conditional">&#9203; Conditional</span>';
+      return `
       <div class="md-alt ${i===pick?'selected':''}" onclick="pickAlt(${i})">
         <span class="radio"></span>
         <div style="flex:1;">
-          <div class="an">${esc(a.name)} ${levelBadge(a.level)} ${a.conditional?'<span class="badge-conditional">&#9203; Conditional</span>':''}</div>
+          <div class="an">${esc(a.name)} ${levelBadge(a.level)} ${altBadge}</div>
           ${a.reason?`<div class="ar">${esc(a.reason)}</div>`:''}
         </div>
         <span class="pc-code" style="align-self:center;">${esc(a.course_code)}</span>
-      </div>`).join('');
+      </div>`;
+    }).join('');
+
+    const catalogSearchSection = isElective ? `
+      <div style="margin-top:16px;border-top:1px solid var(--g100);padding-top:14px;">
+        <div class="md-alts-title">Browse all catalog courses for this slot</div>
+        <input type="text" id="catalog-search-input" placeholder="Search by name or code…"
+          style="width:100%;padding:8px 10px;border:1px solid var(--g300);border-radius:6px;font-size:13px;margin-bottom:8px;"
+          oninput="filterCatalogModal(this.value)">
+        <div id="catalog-search-results" style="max-height:180px;overflow-y:auto;"></div>
+      </div>` : '';
 
     document.getElementById('cm-body').innerHTML = `
       <div>
@@ -2304,10 +2353,66 @@
       <div>
         <div class="md-alts-title">Choose a course for this slot</div>
         ${alts}
+        ${catalogSearchSection}
       </div>`;
   }
 
   function pickAlt(i) { _modalCtx.pick = i; renderCourseDetail(); }
+
+  function filterCatalogModal(query) {
+    if (!_modalCtx) return;
+    const { year, slot } = _modalCtx;
+    const grade = parseInt((year || '').replace('grade_', '')) || 9;
+    const q = (query || '').toLowerCase().trim();
+    const el = document.getElementById('catalog-search-results');
+    if (!el) return;
+
+    const hits = (CATALOG || []).filter(c => {
+      const mode = c.recommendation_mode || 'preserve_existing';
+      if (mode === 'placement_only') return false;
+      if (!['manual_only', 'catalog_only'].includes(mode)) return false;
+      if (c.grade_levels && c.grade_levels.length && !c.grade_levels.includes(grade)) return false;
+      if (!q) return true;
+      return (c.name || '').toLowerCase().includes(q) || (c.course_code || '').toLowerCase().includes(q);
+    }).slice(0, 24);
+
+    if (!hits.length) {
+      el.innerHTML = q ? '<p style="font-size:12px;color:var(--g400);padding:4px 0;">No matches found.</p>' : '';
+      return;
+    }
+    el.innerHTML = hits.map(c => `
+      <div class="md-alt" style="cursor:pointer;" onclick="selectCatalogCourse(${JSON.stringify(c.course_code)})">
+        <div style="flex:1;">
+          <div class="an">${esc(c.name)} ${levelBadge(c.level)}</div>
+          <div class="ar">${esc(c.course_code)} · ${c.credits || 5} cr · Confirm eligibility with counselor</div>
+        </div>
+      </div>`).join('');
+  }
+
+  async function selectCatalogCourse(courseCode) {
+    if (!_modalCtx) return;
+    const { year, slot } = _modalCtx;
+    (planSelections[year] || (planSelections[year] = {}))[slot] = courseCode;
+    const saveBtn = document.getElementById('cm-save');
+    saveBtn.disabled = true; saveBtn.innerHTML = '<div class="spin"></div> Updating…';
+    try {
+      const tier = PATHWAY_TIERS_MAP[activePathway] || 'state_flagship';
+      const res = await fetch(`${API}/recommend`, {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify(buildPayload({ target_tier: tier })),
+      });
+      if (!res.ok) throw new Error((await res.json().catch(()=>({}))).detail || `Server ${res.status}`);
+      const data = await res.json();
+      allPathways[activePathway] = data;
+      planData = data.plan;
+      closeCourseDetail();
+      renderResults(data, window._provisionalPlan);
+    } catch (e) {
+      alert('Could not update the plan: ' + e.message);
+    } finally {
+      saveBtn.disabled = false; saveBtn.textContent = 'Save selection';
+    }
+  }
 
   const PATHWAY_TIERS_MAP = { balanced:'state_flagship', honors:'top20_30', accelerated:'ivy_top10' };
 
@@ -2315,8 +2420,10 @@
   function buildPayload(extra) {
     const langContinue = document.getElementById('lang-continue')?.value || '';
     const prefLangRaw = langContinue || document.getElementById('pref-language').value;
+    const syRaw = parseInt(document.getElementById('school-year')?.value);
     return {
       student_grade: parseInt(document.getElementById('student-grade').value),
+      school_year_start: Number.isFinite(syRaw) ? syRaw : null,
       career_tracks: getCareerTracks(),
       transcript:    getTranscript(),
       preferred_language: (prefLangRaw && prefLangRaw !== '__none__') ? prefLangRaw : null,

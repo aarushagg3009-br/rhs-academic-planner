@@ -692,10 +692,16 @@ def _prepare_eligible_tx(profile: StudentProfile) -> tuple[list[dict], list[str]
                         from recommender import _slot_for_course
                         expected_slot = _slot_for_course(cat_entry)
                         if expected_slot != slot:
-                            _selection_warnings.append(
-                                f"Selection '{locked_code}' belongs to the '{expected_slot}' slot, "
-                                f"not '{slot}' — it will be ignored or may produce unexpected results."
+                            # Elective-to-elective moves are explicitly supported:
+                            # any elective course may be locked into either slot.
+                            both_elective = (
+                                expected_slot.startswith("elective") and slot.startswith("elective")
                             )
+                            if not both_elective:
+                                _selection_warnings.append(
+                                    f"Selection '{locked_code}' belongs to the '{expected_slot}' slot, "
+                                    f"not '{slot}' — it will be ignored or may produce unexpected results."
+                                )
                         else:
                             from evaluator import evaluate
                             # Compute the school year for this selection grade so rotation-
