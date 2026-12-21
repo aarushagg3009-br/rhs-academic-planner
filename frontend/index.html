@@ -811,6 +811,7 @@
             <option value="spanish">Spanish</option>
             <option value="french">French</option>
             <option value="latin">Latin</option>
+            <option value="italian">Italian</option>
             <option value="asl">American Sign Language</option>
             <option value="__none__">None — starting a new language</option>
           </select>
@@ -1186,7 +1187,7 @@
 
   // Populate the language-continuation dropdown from the transcript's detected
   // language (if any), so the student can choose to continue or switch.
-  const LANG_NAMES = { spanish:'Spanish', french:'French', latin:'Latin', asl:'American Sign Language' };
+  const LANG_NAMES = { spanish:'Spanish', french:'French', latin:'Latin', italian:'Italian', asl:'American Sign Language' };
   function refreshLangContinue() {
     const sel = document.getElementById('lang-continue');
     if (!sel) return;
@@ -1196,6 +1197,7 @@
       if (/^44|SPAN/.test(code)) fams.add('spanish');
       else if (/^41|^FR_/.test(code)) fams.add('french');
       else if (/^43|LATIN/.test(code)) fams.add('latin');
+      else if (/^46|ITALIAN/.test(code)) fams.add('italian');
       else if (/^49/.test(code)) fams.add('asl');
     });
     let opts = '<option value="">No preference</option>';

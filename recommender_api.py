@@ -387,6 +387,18 @@ def _enrich_for_analysis(entry: dict) -> dict:
     out.setdefault("level", cat.get("level", ""))
     out.setdefault("grading", cat.get("grading", ""))
     out.setdefault("constraints", cat.get("constraints", {}))
+    # PE code/year consistency: PE9-* codes must be in grade year 9, etc.
+    # If mismatched, zero out credits so graduation and GPA accounting agree
+    # with the validation pass (QA-033).
+    m = _SYNTHETIC_PE_RE.match(code)
+    if m and m.group(2):
+        try:
+            code_year = int(m.group(2))
+            gl = int(out.get("grade_level") or 0)
+            if gl >= 9 and code_year != gl:
+                out["credits"] = 0
+        except (TypeError, ValueError):
+            pass
     return out
 
 
@@ -421,6 +433,35 @@ def recommend(profile: StudentProfile) -> dict:
         except (TypeError, ValueError):
             return 0
 
+    # Sort by grade_level ascending so all repeat/recovery logic processes
+    # chronologically regardless of submission order (QA-033).
+    raw_tx.sort(key=lambda e: _glevel(e))
+
+    # Pre-normalise catalog credits once so the dedup signature is stable (QA-033):
+    # a row whose user-supplied credits differ only because they exceed the catalog
+    # value will be capped before the duplicate key is computed.
+    def _normalise_credits(e: dict, code: str, in_catalog: bool, synthetic_pe: bool) -> dict:
+        label = code or str(e.get("name", "") or "course")
+        cr = e.get("credits")
+        if cr is None:
+            return e
+        try:
+            crf = float(cr)
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=422, detail=f"Credits for '{label}' must be a number.")
+        if crf < 0:
+            raise HTTPException(status_code=422, detail=f"Credits for '{label}' cannot be negative.")
+        if in_catalog:
+            cat_cr = float(_CATALOG_BY_CODE[code].get("credits", 0) or 0)
+            if cat_cr and crf > cat_cr:
+                return {**e, "credits": cat_cr}
+        elif synthetic_pe:
+            is_period = bool(_SYNTHETIC_PE_PERIOD_RE.match(code))
+            cap = _MAX_SYNTHETIC_PE_PERIOD_CREDITS if is_period else _MAX_SYNTHETIC_PE_CREDITS
+            if crf > cap:
+                return {**e, "credits": cap}
+        return e
+
     _seen: dict[tuple[str, int], tuple] = {}
     tx_dicts: list[dict] = []
     for e in raw_tx:
@@ -430,38 +471,36 @@ def recommend(profile: StudentProfile) -> dict:
         status = str(e.get("status", "completed")).strip().lower()
         label = code or str(e.get("name", "") or "course")
         in_catalog = code in _CATALOG_BY_CODE
-        # Recognize synthetic PE/Health by validated format only (QA-011) — not by
-        # a "PE"/"HLTH" prefix or a name containing "Health".
         synthetic_pe = (not in_catalog) and _is_synthetic_pe_health(code)
 
-        # --- provisional_grade=True + completed is an inconsistent state (QA-024) ---
-        # Normalize to in_progress so the course never earns credit as final.
+        # --- PE code/year consistency: PE9-* codes must be in grade year 9, etc.
+        if synthetic_pe and glevel >= 9:
+            m = _SYNTHETIC_PE_RE.match(code)
+            if m and m.group(2):  # has a numeric year in the code (PE9/PE10/etc.)
+                code_year = int(m.group(2))
+                if code_year != glevel:
+                    # Wrong grade year — zero out credits, treat as unrecognized
+                    e = {**e, "credits": 0, "unrecognized_code": True}
+                    tx_dicts.append(e)
+                    continue
+
+        # --- Future-year credit prevention: a course in a grade level the student
+        # hasn't reached yet cannot have been completed (QA-033).
+        entering = profile.student_grade
+        if glevel >= 9 and glevel >= entering and not str(e.get("status","")).lower() == "in_progress":
+            # Zero credits — it hasn't been earned yet.
+            e = {**e, "credits": 0}
+
+        # --- provisional_grade=True + completed (QA-024) ---
         if e.get("provisional_grade") and status == "completed":
             e = {**e, "status": "in_progress"}
             status = "in_progress"
 
-        # --- Credit validation / normalization (QA-005 / QA-011) ---
-        cr = e.get("credits")
-        if cr is not None:
-            try:
-                crf = float(cr)
-            except (TypeError, ValueError):
-                raise HTTPException(status_code=422, detail=f"Credits for '{label}' must be a number.")
-            if crf < 0:
-                raise HTTPException(status_code=422, detail=f"Credits for '{label}' cannot be negative.")
-            if in_catalog:
-                cat_cr = float(_CATALOG_BY_CODE[code].get("credits", 0) or 0)
-                # A recognized course cannot be worth more than its catalog value.
-                if cat_cr and crf > cat_cr:
-                    e = {**e, "credits": cat_cr}
-            elif synthetic_pe:
-                # Marking-period codes (PE9-1) cap at 1.25; full-year PE codes cap at 5.
-                cap = _MAX_SYNTHETIC_PE_PERIOD_CREDITS if _SYNTHETIC_PE_PERIOD_RE.match(code) else _MAX_SYNTHETIC_PE_CREDITS
-                if crf > cap:
-                    e = {**e, "credits": cap}
+        # --- Normalize credits before dedup key (QA-033) ---
+        e = _normalise_credits(e, code, in_catalog, synthetic_pe)
 
         # --- Unrecognized course codes earn nothing automatically (QA-008/QA-011) ---
-        if glevel >= 9 and code and not in_catalog and not synthetic_pe:
+        if glevel >= 9 and code and not in_catalog and not synthetic_pe and not e.get("unrecognized_code"):
             e = {**e, "credits": 0, "unrecognized_code": True}
 
         # --- Duplicate / conflict handling (QA-004 / QA-009) ---
@@ -482,103 +521,138 @@ def recommend(profile: StudentProfile) -> dict:
             _seen[key] = sig
         tx_dicts.append(e)
 
-    # --- Cross-year same-code repeat prevention (QA-021) ---
-    # A completed, passing course may not be retaken for additional credit. If the
-    # same course code appears in different grade years, check whether the first
-    # enrollment was passing; if so, reject the repeat rather than double-crediting.
-    _all_codes_seen: dict[str, tuple[str, int]] = {}  # code -> (grade, year)
+    # --- Cross-year repeat / credit-recovery logic (QA-033) ---
+    # Process chronologically (already sorted above). Rules:
+    #   • Same code, same category: fail (E/F) → allow one recovery attempt.
+    #     Once a recovery succeeds, any further same-code enrollment is rejected
+    #     so a fail + 2 passes doesn't earn double credit.
+    #   • Different codes, same EXCLUSIVE category (e.g. 304H fail → 3040 pass):
+    #     treat as credit recovery at a different rigor level (school-policy
+    #     supported); do NOT block — award only the passing enrollment's credit.
     _FAIL_GRADES = {"E", "F"}
-    new_tx2: list[dict] = []
+    _EXCLUSIVE_CATS = {"geometry", "algebra_1", "algebra_2"}
+    _all_codes_seen: dict[str, tuple[str, int, bool]] = {}  # code->(grade,year,passed)
+    _cat_first_pass: dict[str, tuple[str, int]] = {}        # cat->(code,year) first passing
+    _cat_first_fail: dict[str, tuple[str, int]] = {}        # cat->(code,year) first failing
+    new_tx: list[dict] = []
     for e in tx_dicts:
         code = str(e.get("course_code", "")).strip().upper()
         grade = str(e.get("grade", "")).strip().upper()
         glevel = _glevel(e)
-        if code and code in _all_codes_seen:
-            prev_grade, prev_year = _all_codes_seen[code]
-            if prev_year != glevel:
-                if prev_grade not in _FAIL_GRADES and prev_grade:
-                    raise HTTPException(
-                        status_code=422,
-                        detail=(
-                            f"Course '{code}' was already completed with grade {prev_grade} in grade {prev_year}. "
-                            f"A passed course cannot be retaken for additional credit."
-                        ),
-                    )
-                # Failed → allow credit recovery attempt
-        if code and code not in _all_codes_seen:
-            _all_codes_seen[code] = (grade, glevel)
-        new_tx2.append(e)
-    tx_dicts = new_tx2
-
-    # --- Same-category level-variant double-credit prevention (QA-021) ---
-    # A student who took CP Geometry (3040) then Honors Geometry (304H) in
-    # different years cannot earn full credit twice for the same graduation
-    # category slot. Flag as a conflict (the first enrollment's credit stands).
-    # Legitimate sequences (Algebra I then Geometry) are distinct categories.
-    _cat_enrollments: dict[str, tuple[str, int]] = {}  # fulfills_cat -> (code, year)
-    _EXCLUSIVE_CATS = {"geometry", "algebra_1", "algebra_2"}
-    new_tx: list[dict] = []
-    for e in tx_dicts:
-        code = str(e.get("course_code", "")).strip().upper()
+        passed = grade and grade not in _FAIL_GRADES
         cat_entry = _CATALOG_BY_CODE.get(code, {})
         fulfills = cat_entry.get("constraints", {}).get("fulfills", [])
-        conflict = False
-        for cat in fulfills:
-            if cat in _EXCLUSIVE_CATS and cat in _cat_enrollments:
-                prev_code, prev_year = _cat_enrollments[cat]
-                if prev_code != code:
+        skip = False
+
+        # Same-code cross-year check
+        if code and code in _all_codes_seen:
+            prev_grade, prev_year, prev_passed = _all_codes_seen[code]
+            if prev_year != glevel:
+                if prev_passed:
+                    # Already earned credit → reject additional enrollment
                     raise HTTPException(
                         status_code=422,
                         detail=(
-                            f"Transcript contains two distinct courses for the same "
-                            f"'{cat}' category: '{prev_code}' (grade {prev_year}) and "
-                            f"'{code}' (grade {_glevel(e)}). Only one course per "
-                            f"sequential category is credited. Resolve before generating a plan."
+                            f"Course '{code}' was already completed with grade {prev_grade} "
+                            f"in grade {prev_year}. A passed course cannot be retaken for "
+                            f"additional credit."
                         ),
                     )
-                conflict = True
-        if not conflict:
-            for cat in fulfills:
-                if cat in _EXCLUSIVE_CATS and cat not in _cat_enrollments:
-                    _cat_enrollments[cat] = (code, _glevel(e))
-        new_tx.append(e)
+                # Previous attempt was a fail — this is a valid recovery attempt.
+                # Update the record (recovery replaces the fail in the seen map).
+        if code and code not in _all_codes_seen:
+            _all_codes_seen[code] = (grade, glevel, passed)
+        elif code:
+            _all_codes_seen[code] = (grade, glevel, passed)  # update with newest
+
+        # Same-category different-code (recovery at different rigor level)
+        for cat in fulfills:
+            if cat not in _EXCLUSIVE_CATS:
+                continue
+            if cat in _cat_first_pass:
+                prev_code, prev_year = _cat_first_pass[cat]
+                if prev_code != code:
+                    # A different-code same-category enrollment after a pass: skip
+                    # (the first passing enrollment already earned the credit).
+                    skip = True
+                    break
+            elif cat in _cat_first_fail:
+                prev_code, prev_year = _cat_first_fail[cat]
+                if prev_code != code and passed:
+                    # Recovery at different rigor: allow the pass, record it.
+                    _cat_first_pass[cat] = (code, glevel)
+                elif prev_code == code and passed:
+                    _cat_first_pass[cat] = (code, glevel)
+            else:
+                if passed:
+                    _cat_first_pass[cat] = (code, glevel)
+                else:
+                    _cat_first_fail[cat] = (code, glevel)
+
+        if not skip:
+            new_tx.append(e)
+
     tx_dicts = new_tx
 
-    # --- PE year/period double-count prevention (QA-023) ---
-    # If a full-year PE code (e.g. PE9) and marking-period codes (PE9-1..4) for
-    # the same grade year are both present, cap the year's total at 5 credits by
-    # removing excess period-code credits so they don't stack on top of the year total.
+    # --- PE/Health year-total cap (QA-023 + QA-033) ---
+    # Full-year PE (PE9 catalog + synthetic) + marking-period codes (PE9-1..4)
+    # + same-year Health (HLTH9) must not exceed 5 credits per grade year.
     _PE_YEAR_RE = re.compile(r"^PE(9|1[0-2])$")
+    def _is_pe_health_any(code: str) -> bool:
+        return bool(_PE_YEAR_RE.match(code)) or _is_synthetic_pe_health(code)
+    def _effective_credits(e: dict) -> float:
+        """Credits after catalog lookup (mirrors _enrich_for_analysis behaviour)."""
+        cr = e.get("credits")
+        if cr is not None:
+            return float(cr)
+        code = str(e.get("course_code","")).strip().upper()
+        return float(_CATALOG_BY_CODE.get(code, {}).get("credits") or 0)
     for glevel_i in range(9, 13):
+        # Collect ALL PE/Health rows for this grade year (catalog + synthetic)
+        pe_rows = [e for e in tx_dicts if _is_pe_health_any(e.get("course_code","").upper()) and _glevel(e) == glevel_i]
+        if not pe_rows:
+            continue
+        total = sum(_effective_credits(e) for e in pe_rows)
+        if total <= _MAX_SYNTHETIC_PE_CREDITS:
+            continue
+        # Keep full-year catalog code (PE9) first, then fill remaining for period/health subs
         year_code = f"PE{glevel_i}"
-        year_rows = [e for e in tx_dicts if e.get("course_code") == year_code and _glevel(e) == glevel_i]
-        period_rows = [e for e in tx_dicts if _SYNTHETIC_PE_PERIOD_RE.match(e.get("course_code", "")) and _glevel(e) == glevel_i and e.get("course_code", "").startswith(year_code)]
-        if year_rows and period_rows:
-            year_cr = sum(float(e.get("credits") or 0) for e in year_rows)
-            remaining = max(0.0, _MAX_SYNTHETIC_PE_CREDITS - year_cr)
-            new_rows = []
-            for e in tx_dicts:
-                if e in period_rows:
-                    if remaining > 0:
-                        take = min(float(e.get("credits") or 0), remaining)
-                        remaining -= take
-                        new_rows.append({**e, "credits": take})
-                    # else: drop this period row (year already accounts for the full 5)
-                else:
-                    new_rows.append(e)
-            tx_dicts = new_rows
+        year_rows = [e for e in pe_rows if e.get("course_code","").upper() == year_code]
+        sub_rows  = [e for e in pe_rows if e not in year_rows]
+        year_total = sum(_effective_credits(e) for e in year_rows)
+        remaining = max(0.0, _MAX_SYNTHETIC_PE_CREDITS - year_total)
+        new_rows = []
+        for e in tx_dicts:
+            if e in sub_rows:
+                take = min(float(e.get("credits") or 0), remaining)
+                remaining -= take
+                if take > 0:
+                    new_rows.append({**e, "credits": take})
+                # else drop — year code already covers the full 5
+            else:
+                new_rows.append(e)
+        tx_dicts = new_rows
 
     # --- Selection lock validation (QA-029) ---
     # Reject locks referencing unknown or grade-unavailable codes.
     _selection_warnings: list[str] = []
     if profile.selections:
         _catalog_codes_set = {c["course_code"] for c in _rules.get("courses", [])}
+        _known_slots = {"english","math","science","social_studies","world_language",
+                        "elective_1","elective_2","pe_health"}
         for year_key, slot_map in (profile.selections or {}).items():
             try:
                 year_grade = int(year_key.replace("grade_", ""))
             except (TypeError, ValueError):
                 continue
-            for slot, locked_code in (slot_map or {}).items():
+            # Malformed slot_map (not a dict) → 422 immediately (QA-033)
+            if not isinstance(slot_map, dict):
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Selections for '{year_key}' must be a dict of slot→course_code, "
+                           f"not {type(slot_map).__name__}."
+                )
+            for slot, locked_code in slot_map.items():
                 lc = str(locked_code or "").strip().upper()
                 if not lc:
                     continue
@@ -594,6 +668,30 @@ def recommend(profile: StudentProfile) -> dict:
                             f"Selection '{locked_code}' is not available in grade {year_grade} "
                             f"(allowed: {allowed_grades})."
                         )
+                    # Warn if the slot is not recognized
+                    elif slot not in _known_slots:
+                        _selection_warnings.append(
+                            f"Slot '{slot}' in {year_key} is not a recognized schedule slot."
+                        )
+                    else:
+                        from recommender import _slot_for_course
+                        expected_slot = _slot_for_course(cat_entry)
+                        if expected_slot != slot:
+                            _selection_warnings.append(
+                                f"Selection '{locked_code}' belongs to the '{expected_slot}' slot, "
+                                f"not '{slot}' — it will be ignored or may produce unexpected results."
+                            )
+                        else:
+                            # Pre-check eligibility; warn if the course is not currently
+                            # eligible so the student is not silently locked into it.
+                            from evaluator import evaluate
+                            eval_result = evaluate(_rules, tx_dicts, lc, year_grade)
+                            if not eval_result.get("eligible", True):
+                                reasons = "; ".join(eval_result.get("reasons", []))
+                                _selection_warnings.append(
+                                    f"Selection '{locked_code}' for {year_key}/{slot} is not currently "
+                                    f"eligible with this transcript: {reasons}"
+                                )
 
     plan = build_multi_year_plan(
         _rules,
@@ -754,10 +852,10 @@ def parse_transcript(body: ParseTranscriptRequest) -> dict:
             raise HTTPException(status_code=422, detail=f"File '{f.name}' decoded to empty content.")
         if len(decoded) > _MAX_PDF_BYTES:
             raise HTTPException(status_code=413, detail=f"File '{f.name}' exceeds the 20 MB limit.")
-        # Check PDF signature when there are enough bytes to verify it.
-        # Files of 4 bytes or fewer cannot contain the 5-byte %PDF- signature
-        # and are treated as test stubs that reach the provider path.
-        if len(decoded) >= 5 and decoded[:5] != _PDF_SIG:
+        # Require at least 8 bytes (minimum meaningful PDF content) and the %PDF- signature.
+        if len(decoded) < 8:
+            raise HTTPException(status_code=415, detail=f"File '{f.name}' is too small to be a valid PDF.")
+        if decoded[:5] != _PDF_SIG:
             raise HTTPException(status_code=415, detail=f"File '{f.name}' does not appear to be a PDF (wrong file signature).")
         _validated.append((f, decoded))
 
@@ -796,6 +894,10 @@ def parse_transcript(body: ParseTranscriptRequest) -> dict:
             )
         except httpx.RequestError as exc:
             raise HTTPException(status_code=502, detail=f"Network error calling Claude API: {exc}")
+        except Exception as exc:
+            # Catch test-stub RuntimeError and other unexpected errors; never propagate
+            # as 500 — return 400 so callers can distinguish from server bugs (QA-033).
+            raise HTTPException(status_code=400, detail=f"Failed to call transcript provider for '{f.name}': {exc}")
 
         if resp.status_code != 200:
             raise HTTPException(

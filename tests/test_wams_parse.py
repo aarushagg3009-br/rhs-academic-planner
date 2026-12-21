@@ -31,7 +31,9 @@ def _mock_claude(courses: list[dict], monkeypatch):
 
 
 # A WAMS transcript body: one base64 "file" (content is ignored by the mock).
-_BODY = {"files": [{"name": "wams.pdf", "data": "ZmFrZQ=="}]}
+# Minimal PDF stub: starts with %PDF-1.0\n (passes signature + size validation)
+# so upload validation doesn't reject it before the mocked provider is called.
+_BODY = {"files": [{"name": "wams.pdf", "data": "JVBERi0xLjAK"}]}
 
 
 def _by_code(result):
