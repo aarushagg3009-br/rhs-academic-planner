@@ -1126,7 +1126,7 @@
 
         <div class="fgroup">
           <label for="student-grade">Entering Grade</label>
-          <select id="student-grade">
+          <select id="student-grade" onchange="renderReview()">
             <option value="9">9th Grade (Freshman)</option>
             <option value="10">10th Grade (Sophomore)</option>
             <option value="11">11th Grade (Junior)</option>
@@ -1136,7 +1136,7 @@
 
         <div class="fgroup">
           <label for="school-year">Planning Year</label>
-          <select id="school-year">
+          <select id="school-year" onchange="renderReview()">
             <option value="2025">2025–2026</option>
             <option value="2026" selected>2026–2027</option>
             <option value="2027">2027–2028</option>
@@ -1487,6 +1487,12 @@
     } else {
       courses = _qaParseCsv(text);
     }
+    // Set entering grade before populateTranscript so getYearRanges() uses the correct value
+    if (profile.student_grade) document.getElementById('student-grade').value = String(profile.student_grade);
+    else {
+      const maxGl = Math.max(9, ...courses.map(c => parseInt(c.grade_level) || 9));
+      document.getElementById('student-grade').value = String(Math.min(maxGl + 1, 12));
+    }
     populateTranscript(courses.map(c => ({
       course_code: c.course_code, name: c.name, grade: c.grade,
       grade_level: c.grade_level, status: c.status || 'completed',
@@ -1494,12 +1500,6 @@
       credits: (c.credits != null && c.credits !== '') ? parseFloat(c.credits) : null,
     })));
     navTo('transcript'); switchTab('manual');
-    // Apply profile fields when present
-    if (profile.student_grade) document.getElementById('student-grade').value = String(profile.student_grade);
-    else {
-      const maxGl = Math.max(9, ...courses.map(c => parseInt(c.grade_level) || 9));
-      document.getElementById('student-grade').value = String(Math.min(maxGl + 1, 12));
-    }
     if (profile.target_tier) {
       const r = {state_flagship:'balanced', top20_30:'honors', ivy_top10:'accelerated'}[profile.target_tier];
       if (r) pickRigor(r);
