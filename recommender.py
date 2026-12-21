@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from evaluator import evaluate, _load, resolve_course_ref, Transcript, _enrich_transcript
-from transcript_analysis import earns_hs_credit, is_in_progress
+from transcript_analysis import earns_hs_credit, is_in_progress, is_synthetic_pe_health
 
 # ---------------------------------------------------------------------------
 # Config loading
@@ -269,6 +269,7 @@ _LANG_PREFIX: dict[str, str] = {
     "41": "french",
     "43": "latin",
     "44": "spanish",
+    "46": "italian",
     "49": "asl",
 }
 
@@ -731,13 +732,15 @@ def check_graduation(rules: dict, plan: dict, transcript: list[dict] | None = No
     pe_years: set[int] = set()
 
     def _is_pe_or_health(code: str, name: str) -> bool:
+        # Use the strict validated recognizer for synthetic codes so an arbitrary
+        # code named "Health" or starting with "PE" is not mistakenly credited.
+        if is_synthetic_pe_health(code):
+            return True
         c, n = code.upper(), name.lower()
         return (
-            c.startswith("PE") or c.startswith("HLTH") or c == "MS-PE"
-            or "physical education" in n or "health" in n
+            "physical education" in n
             or "project adventure" in n or "fitness" in n
             or "driver education" in n
-            or (c.startswith("PE") and c[2:3].isdigit())
         )
 
     for entry in (transcript or []):
@@ -759,7 +762,9 @@ def check_graduation(rules: dict, plan: dict, transcript: list[dict] | None = No
         name = entry.get("name", "") or ""
         cr = entry.get("credits")
         if cr is None:
-            cr = course_map.get(code, {}).get("credits", 5.0)
+            # Use catalog credits for recognized courses; 0 for unrecognized ones
+            # so unknown codes never inflate totals (QA-018/019).
+            cr = course_map.get(code, {}).get("credits", 0.0 if code not in course_map else 5.0)
         # Synthetic PE/Health transcript codes aren't in the catalog — attribute
         # them to the pe_health category directly so completed PE counts.
         if code not in course_map and _is_pe_or_health(code, name):
@@ -808,9 +813,9 @@ def check_graduation(rules: dict, plan: dict, transcript: list[dict] | None = No
         "note": f"{eng_earned:.0f} / {eng_req:.0f} credits (completed + projected)",
     })
 
-    # Mathematics — 15 credits min
+    # Mathematics — 15 credits min; math_elective courses (CS in Math dept) also count.
     math_req = float(grad.get("math", {}).get("min_credits", 15))
-    math_earned = credits_by_cat.get("math", 0)
+    math_earned = credits_by_cat.get("math", 0) + credits_by_cat.get("math_elective", 0)
     results.append({
         "requirement": "Mathematics",
         "status": _status(math_earned, math_req),
@@ -854,14 +859,42 @@ def check_graduation(rules: dict, plan: dict, transcript: list[dict] | None = No
         ),
     })
 
-    # World Language — 10 credits (2+ consecutive years)
+    # World Language — 10 credits in the SAME language for 2 CONSECUTIVE years (QA-017).
     wl_req = float(grad.get("world_language", {}).get("min_credits", 10))
     wl_earned = credits_by_cat.get("world_language", 0)
+    # Check that transcript courses include at least 2 consecutive years of one language.
+    wl_consecutive = False
+    if transcript:
+        # _language_family is defined in this module (no import needed)
+        wl_by_lang: dict[str, list[int]] = {}  # family -> sorted list of grade years
+        for entry in transcript:
+            code = str(entry.get("course_code", "")).upper()
+            fam = _language_family(code)
+            if fam:
+                try:
+                    gl = int(entry.get("grade_level") or 0)
+                except (TypeError, ValueError):
+                    gl = 0
+                if gl >= 9:
+                    wl_by_lang.setdefault(fam, []).append(gl)
+        for fam, years in wl_by_lang.items():
+            years_sorted = sorted(set(years))
+            for i in range(len(years_sorted) - 1):
+                if years_sorted[i + 1] - years_sorted[i] == 1:
+                    wl_consecutive = True
+                    break
+            if wl_consecutive:
+                break
+    # Credits met AND consecutive-year rule met (or no transcript history yet — plan covers it).
+    wl_status = _status(wl_earned, wl_req) if (wl_consecutive or not transcript) else (
+        "partial" if wl_earned > 0 else "not_met"
+    )
     results.append({
         "requirement": "World Language",
-        "status": _status(wl_earned, wl_req),
+        "status": wl_status,
         "earned": wl_earned, "required": wl_req,
-        "note": f"{wl_earned:.0f} / {wl_req:.0f} credits (completed + projected)",
+        "note": f"{wl_earned:.0f} / {wl_req:.0f} credits (completed + projected)"
+        + ("" if wl_consecutive or not transcript else " — requires 2 consecutive years of the same language"),
     })
 
     # Visual / Performing Arts — 5 credits
@@ -898,13 +931,25 @@ def check_graduation(rules: dict, plan: dict, transcript: list[dict] | None = No
         ) if fl_earned >= fl_req else f"{fl_earned:.1f} / {fl_req:.1f} credits — reserve 6101 or Honors Personal Finance",
     })
 
-    # PE / Health — mandatory every year. 3.75 min earned/year × 4 = 15 min;
-    # 5 scheduled/year × 4 = 20 scheduled. Also enforce ANNUAL compliance.
+    # PE / Health — 3.75 credits minimum per year, all 4 years (QA-020).
     pe_per_yr = float(grad.get("pe_health", {}).get("credits_per_year", 3.75))
     pe_req_total = pe_per_yr * 4
     pe_earned = credits_by_cat.get("pe_health", 0)
-    # Annual compliance: every grade 9–12 must have PE/Health, counting both
-    # completed transcript years and projected plan years.
+    # Track per-year PE credits from the transcript to enforce the annual minimum.
+    pe_credits_by_year: dict[int, float] = {}
+    for entry in (transcript or []):
+        try:
+            gl = int(entry.get("grade_level") or 0)
+        except (TypeError, ValueError):
+            gl = 0
+        if gl < 9:
+            continue
+        code = str(entry.get("course_code", "")).upper()
+        name = entry.get("name", "") or ""
+        if _is_pe_or_health(code, name) or "pe_health" in course_map.get(code, {}).get("constraints", {}).get("fulfills", []):
+            cr = float(entry.get("credits") or 0)
+            pe_credits_by_year[gl] = pe_credits_by_year.get(gl, 0) + cr
+    # Add projected plan years.
     for year_key, slots in plan.items():
         g = int(year_key.replace("grade_", "")) if year_key.startswith("grade_") else 0
         if g < 9:
@@ -913,10 +958,26 @@ def check_graduation(rules: dict, plan: dict, transcript: list[dict] | None = No
         if any(c.get("eligible", False) for c in pe_slot):
             pe_years.add(g)
     pe_years_scheduled = len(pe_years)
-    annual_ok = pe_years_scheduled >= 4
+    # Annual minimum: every grade year that appears in the transcript must have
+    # at least 3.75 PE/Health credits; a year with courses but no PE counts as 0 (QA-020).
+    _all_tx_years = set()
+    for entry in (transcript or []):
+        try:
+            gl = int(entry.get("grade_level") or 0)
+        except (TypeError, ValueError):
+            gl = 0
+        if 9 <= gl <= 12:
+            _all_tx_years.add(gl)
+    # Each transcript year must meet the per-year minimum.
+    annual_per_year_ok = all(
+        pe_credits_by_year.get(yr, 0) >= pe_per_yr
+        for yr in _all_tx_years
+    )
+    # All 4 years must be scheduled (transcript or plan) for the full requirement to be met.
+    annual_ok = annual_per_year_ok and pe_years_scheduled >= 4
     results.append({
         "requirement": "PE / Health",
-        "status": "met" if (pe_earned >= pe_req_total and annual_ok) else _status(pe_earned, pe_req_total),
+        "status": "met" if (pe_earned >= pe_req_total and annual_ok) else ("partial" if pe_earned > 0 else "not_met"),
         "earned": pe_earned, "required": pe_req_total,
         "note": (
             f"{pe_earned:.0f} scheduled / {pe_req_total:.0f} min earned — "
@@ -925,9 +986,13 @@ def check_graduation(rules: dict, plan: dict, transcript: list[dict] | None = No
         ),
     })
 
-    # Total credits
+    # Total credits — includes PE/Health credits tracked separately (QA-019).
     total_req = float(grad.get("total_credits", 120))
-    total_earned = sum(float(c.get("credits") or 5.0) for c in top_courses)
+    # Use explicit 0 as the default so zero-credit entries don't inflate to 5 (QA-018).
+    total_earned = (
+        sum(float(c.get("credits") if c.get("credits") is not None else 0.0) for c in top_courses)
+        + credits_by_cat.get("pe_health", 0)
+    )
     results.append({
         "requirement": "Total Credits",
         "status": _status(total_earned, total_req),

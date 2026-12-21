@@ -85,6 +85,24 @@ class Transcript:
         entries = self._by_code.get(code, [])
         return max((gpa(e["grade"]) for e in entries), default=0.0)
 
+    def best_grade_at_year(self, code: str, year: int) -> float:
+        """Best GPA for a given course code taken in a specific grade year."""
+        return max(
+            (gpa(e["grade"]) for e in self._by_code.get(code, [])
+             if int(e.get("grade_level") or 0) == year),
+            default=0.0,
+        )
+
+    def best_grade_in_group_at_year(self, rules: dict, group_name: str, year: int) -> tuple[float, str | None]:
+        """Best (gpa, code) for a named group restricted to a specific grade year."""
+        group = rules.get("course_groups", {}).get(group_name, [])
+        best, best_code = 0.0, None
+        for code in group:
+            g = self.best_grade_at_year(code, year)
+            if g > best:
+                best, best_code = g, code
+        return best, best_code
+
     def best_grade_in_group(self, rules: dict, group_name: str) -> tuple[float, str | None]:
         """Best (gpa, course_code) among all courses in a named group. (0.0, None) if none taken."""
         group = rules.get("course_groups", {}).get(group_name, [])
@@ -121,6 +139,7 @@ class Transcript:
 _MS_CODE_NAMES = {
     "ALGEBRA_I_8": "8th-grade Algebra I", "MS-ALG-ACC": "Accelerated Algebra I",
     "MS-ALG-REG": "8th-grade Algebra I", "MS-MTH": "Math 8", "MS-GEO-8": "8th-grade Geometry",
+    "ITALIAN_8": "8th-grade Italian",
     "SCI8": "8th-grade Science", "ENG8": "8th-grade English", "LA8": "Language Arts 8",
     "SS8": "8th-grade Social Studies", "SPAN_8": "Spanish 8", "FR_8": "French 8",
     "LATIN_8": "Latin 8", "MS-SP8B": "Spanish 8B",
@@ -235,6 +254,25 @@ def _eval_node(
         label = node.get("group_label", group.replace("_", " "))
         return False, [f"Must complete any {label} course"]
 
+    if t == "min_grade_group_all":
+        # Like min_grade_group but ALL taken courses in the group must meet the
+        # minimum. Used for science AP prerequisites where every prior
+        # Enriched/Honors science must meet the threshold (not just the best).
+        group = node.get("group", "")
+        min_g = node.get("min_gpa", 0.0)
+        label = node.get("label", _gpa_to_letter(min_g))
+        group_label = node.get("group_label", group.replace("_", " "))
+        group_codes = rules.get("course_groups", {}).get(group, [])
+        taken = [(code, transcript.best_grade(code)) for code in group_codes
+                 if transcript.best_grade(code) > 0]
+        if not taken:
+            return False, [f"No {group_label} course found"]
+        failing = [code for code, g in taken if g < min_g]
+        if failing:
+            names = _codes_to_names(failing, rules)
+            return False, [f"Need {label} or better in all {group_label} courses; below threshold: {', '.join(names)}"]
+        return True, []
+
     if t == "min_grade_group":
         group = node.get("group", "")
         min_g = node.get("min_gpa", 0.0)
@@ -279,6 +317,19 @@ def _eval_node(
                 return True, []
         names = _codes_to_names(codes, rules)
         return False, [f"Must have taken the AP exam for: {', '.join(names)}"]
+
+    if t == "prior_year_min_grade_group":
+        # Requires a minimum grade in a named course group taken specifically in
+        # the year immediately preceding student_grade (not any prior year).
+        group = node.get("group", "")
+        min_g = node.get("min_gpa", 0.0)
+        label = node.get("label", _gpa_to_letter(min_g))
+        gl = node.get("group_label", group.replace("_", " "))
+        prior_year = student_grade - 1
+        best_g, _ = transcript.best_grade_in_group_at_year(rules, group, prior_year)
+        if best_g >= min_g:
+            return True, []
+        return False, [f"Need {label} or better in {gl} taken in grade {prior_year}"]
 
     if t == "counselor_verification":
         # An alternative qualification the engine cannot confirm on its own
@@ -343,7 +394,7 @@ def _prereq_summary(node: dict, rules: dict) -> str:
         label = node.get("label", "a passing grade")
         names = _codes_to_names(node.get("course_codes", []), rules)
         return f"{label} or better in {' or '.join(names)}"
-    if t == "min_grade_group":
+    if t in ("min_grade_group", "min_grade_group_all"):
         label = node.get("label", "a passing grade")
         gl = node.get("group_label", node.get("group", "").replace("_", " "))
         return f"{label} or better in {gl}"
@@ -362,6 +413,10 @@ def _prereq_summary(node: dict, rules: dict) -> str:
     if t == "exam_taken":
         names = _codes_to_names(node.get("course_codes", []), rules)
         return f"AP exam taken for {' or '.join(names)}"
+    if t == "prior_year_min_grade_group":
+        label = node.get("label", "a passing grade")
+        gl = node.get("group_label", node.get("group", "").replace("_", " "))
+        return f"{label} or better in {gl} in the preceding year"
     if t == "counselor_verification":
         return f"{node.get('label', 'counselor verification')} (requires counselor verification)"
     if t == "all_of":

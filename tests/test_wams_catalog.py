@@ -64,18 +64,18 @@ def test_placement_codes_cover_core_subjects():
     expect = {
         "380": "LA8", "480": "ENG8", "580": "MS-MTH", "581": "ALGEBRA_I_8",
         "583": "MS-ALG-ACC", "584": "MS-GEO-8", "780": "SCI8", "880": "SS8",
-        "081": "FR_8", "083": "LATIN_8", "084": "SPAN_8", "084B": "MS-SP8B", "685": "MS-PE",
+        "081": "FR_8", "082": "ITALIAN_8", "083": "LATIN_8", "084": "SPAN_8",
+        "084B": "MS-SP8B", "685": "MS-PE",
     }
     for code, planner in expect.items():
         assert w.planner_code(code) == planner, code
 
 
 def test_matched_but_unmapped_courses_keep_no_placement():
-    # Italian 08 exists in the catalog but has no Ridge placement equivalent —
-    # matched, yet planner_code is None (flagged, not merged). Geometry 08 (584),
-    # by contrast, now maps to MS-GEO-8 (Honors Algebra II route).
+    # Italian 08 (082) now maps to ITALIAN_8 — Ridge Italian I has been added.
     ita = w.normalize_record("082", "Italian 08")
-    assert ita["matched"] is True and ita["planner_code"] is None
+    assert ita["matched"] is True and ita["planner_code"] == "ITALIAN_8"
+    # Geometry 08 (584) maps to MS-GEO-8 (Honors Algebra II route).
     geo = w.normalize_record("584", "Geometry 08")
     assert geo["matched"] is True and geo["planner_code"] == "MS-GEO-8"
 

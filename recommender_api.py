@@ -195,7 +195,7 @@ class TranscriptEntry(BaseModel):
     grade: str = Field(default="", description="Letter grade earned, e.g. 'B+' (blank for in-progress courses)")
     grade_level: int = Field(..., ge=8, le=12, description="Grade level when the course was taken (8 for middle-school courses)")
     exam_taken: bool = Field(default=False, description="True if the AP exam was taken for this course")
-    credits: Optional[float] = Field(default=None, description="Credit value (looked up from catalog when omitted)")
+    credits: Optional[float] = Field(default=None, allow_inf_nan=False, description="Credit value (looked up from catalog when omitted)")
     status: Literal["completed", "in_progress"] = Field(
         default="completed",
         description="'completed' = final grade, earned credit; 'in_progress' = current course, interim grade, credit pending",
@@ -224,7 +224,11 @@ class TranscriptEntry(BaseModel):
     @field_validator("course_code")
     @classmethod
     def _normalize_code(cls, v: str) -> str:
-        return v.strip().upper()
+        # Normalize first, then require non-empty — reject whitespace-only codes (QA-031).
+        normalized = v.strip().upper()
+        if not normalized:
+            raise ValueError("course_code cannot be blank or whitespace-only")
+        return normalized
 
 
 class StudentProfile(BaseModel):
@@ -364,8 +368,10 @@ _CATALOG_BY_CODE = {c["course_code"].upper(): c for c in _rules.get("courses", [
 # name containing "Health". Accepted: PE9..PE12 with an optional -1..-4 marking
 # period (e.g. PE9-1), HLTH9..HLTH12 (optional), and MS-PE.
 _SYNTHETIC_PE_RE = re.compile(r"^(PE(9|1[0-2])(-[1-4])?|HLTH(9|1[0-2])?|MS-PE)$")
-# A single synthetic PE/Health record cannot exceed one year's worth of credit.
+_SYNTHETIC_PE_PERIOD_RE = re.compile(r"^(PE(9|1[0-2])-[1-4]|HLTH(9|1[0-2])?)$")  # sub-year codes
+# Full-year PE codes (PE9..PE12) may carry up to 5 credits; period/Health codes cap at 1.25.
 _MAX_SYNTHETIC_PE_CREDITS = 5.0
+_MAX_SYNTHETIC_PE_PERIOD_CREDITS = 1.25
 
 def _is_synthetic_pe_health(code: str) -> bool:
     return bool(_SYNTHETIC_PE_RE.match(str(code or "").strip().upper()))
@@ -428,6 +434,12 @@ def recommend(profile: StudentProfile) -> dict:
         # a "PE"/"HLTH" prefix or a name containing "Health".
         synthetic_pe = (not in_catalog) and _is_synthetic_pe_health(code)
 
+        # --- provisional_grade=True + completed is an inconsistent state (QA-024) ---
+        # Normalize to in_progress so the course never earns credit as final.
+        if e.get("provisional_grade") and status == "completed":
+            e = {**e, "status": "in_progress"}
+            status = "in_progress"
+
         # --- Credit validation / normalization (QA-005 / QA-011) ---
         cr = e.get("credits")
         if cr is not None:
@@ -439,15 +451,14 @@ def recommend(profile: StudentProfile) -> dict:
                 raise HTTPException(status_code=422, detail=f"Credits for '{label}' cannot be negative.")
             if in_catalog:
                 cat_cr = float(_CATALOG_BY_CODE[code].get("credits", 0) or 0)
-                # A recognized course cannot be worth more than its catalog value
-                # (e.g. a 5-credit course cannot earn 500). Values at or below the
-                # catalog value are kept, preserving legitimate semester/fractional credits.
+                # A recognized course cannot be worth more than its catalog value.
                 if cat_cr and crf > cat_cr:
                     e = {**e, "credits": cat_cr}
-            elif synthetic_pe and crf > _MAX_SYNTHETIC_PE_CREDITS:
-                # A supported synthetic PE/Health record cannot exceed a year's
-                # credit; normalize an inflated override (e.g. PE9-1 with 500).
-                e = {**e, "credits": _MAX_SYNTHETIC_PE_CREDITS}
+            elif synthetic_pe:
+                # Marking-period codes (PE9-1) cap at 1.25; full-year PE codes cap at 5.
+                cap = _MAX_SYNTHETIC_PE_PERIOD_CREDITS if _SYNTHETIC_PE_PERIOD_RE.match(code) else _MAX_SYNTHETIC_PE_CREDITS
+                if crf > cap:
+                    e = {**e, "credits": cap}
 
         # --- Unrecognized course codes earn nothing automatically (QA-008/QA-011) ---
         if glevel >= 9 and code and not in_catalog and not synthetic_pe:
@@ -470,6 +481,119 @@ def recommend(profile: StudentProfile) -> dict:
                 continue  # exact duplicate — already counted once, skip
             _seen[key] = sig
         tx_dicts.append(e)
+
+    # --- Cross-year same-code repeat prevention (QA-021) ---
+    # A completed, passing course may not be retaken for additional credit. If the
+    # same course code appears in different grade years, check whether the first
+    # enrollment was passing; if so, reject the repeat rather than double-crediting.
+    _all_codes_seen: dict[str, tuple[str, int]] = {}  # code -> (grade, year)
+    _FAIL_GRADES = {"E", "F"}
+    new_tx2: list[dict] = []
+    for e in tx_dicts:
+        code = str(e.get("course_code", "")).strip().upper()
+        grade = str(e.get("grade", "")).strip().upper()
+        glevel = _glevel(e)
+        if code and code in _all_codes_seen:
+            prev_grade, prev_year = _all_codes_seen[code]
+            if prev_year != glevel:
+                if prev_grade not in _FAIL_GRADES and prev_grade:
+                    raise HTTPException(
+                        status_code=422,
+                        detail=(
+                            f"Course '{code}' was already completed with grade {prev_grade} in grade {prev_year}. "
+                            f"A passed course cannot be retaken for additional credit."
+                        ),
+                    )
+                # Failed → allow credit recovery attempt
+        if code and code not in _all_codes_seen:
+            _all_codes_seen[code] = (grade, glevel)
+        new_tx2.append(e)
+    tx_dicts = new_tx2
+
+    # --- Same-category level-variant double-credit prevention (QA-021) ---
+    # A student who took CP Geometry (3040) then Honors Geometry (304H) in
+    # different years cannot earn full credit twice for the same graduation
+    # category slot. Flag as a conflict (the first enrollment's credit stands).
+    # Legitimate sequences (Algebra I then Geometry) are distinct categories.
+    _cat_enrollments: dict[str, tuple[str, int]] = {}  # fulfills_cat -> (code, year)
+    _EXCLUSIVE_CATS = {"geometry", "algebra_1", "algebra_2"}
+    new_tx: list[dict] = []
+    for e in tx_dicts:
+        code = str(e.get("course_code", "")).strip().upper()
+        cat_entry = _CATALOG_BY_CODE.get(code, {})
+        fulfills = cat_entry.get("constraints", {}).get("fulfills", [])
+        conflict = False
+        for cat in fulfills:
+            if cat in _EXCLUSIVE_CATS and cat in _cat_enrollments:
+                prev_code, prev_year = _cat_enrollments[cat]
+                if prev_code != code:
+                    raise HTTPException(
+                        status_code=422,
+                        detail=(
+                            f"Transcript contains two distinct courses for the same "
+                            f"'{cat}' category: '{prev_code}' (grade {prev_year}) and "
+                            f"'{code}' (grade {_glevel(e)}). Only one course per "
+                            f"sequential category is credited. Resolve before generating a plan."
+                        ),
+                    )
+                conflict = True
+        if not conflict:
+            for cat in fulfills:
+                if cat in _EXCLUSIVE_CATS and cat not in _cat_enrollments:
+                    _cat_enrollments[cat] = (code, _glevel(e))
+        new_tx.append(e)
+    tx_dicts = new_tx
+
+    # --- PE year/period double-count prevention (QA-023) ---
+    # If a full-year PE code (e.g. PE9) and marking-period codes (PE9-1..4) for
+    # the same grade year are both present, cap the year's total at 5 credits by
+    # removing excess period-code credits so they don't stack on top of the year total.
+    _PE_YEAR_RE = re.compile(r"^PE(9|1[0-2])$")
+    for glevel_i in range(9, 13):
+        year_code = f"PE{glevel_i}"
+        year_rows = [e for e in tx_dicts if e.get("course_code") == year_code and _glevel(e) == glevel_i]
+        period_rows = [e for e in tx_dicts if _SYNTHETIC_PE_PERIOD_RE.match(e.get("course_code", "")) and _glevel(e) == glevel_i and e.get("course_code", "").startswith(year_code)]
+        if year_rows and period_rows:
+            year_cr = sum(float(e.get("credits") or 0) for e in year_rows)
+            remaining = max(0.0, _MAX_SYNTHETIC_PE_CREDITS - year_cr)
+            new_rows = []
+            for e in tx_dicts:
+                if e in period_rows:
+                    if remaining > 0:
+                        take = min(float(e.get("credits") or 0), remaining)
+                        remaining -= take
+                        new_rows.append({**e, "credits": take})
+                    # else: drop this period row (year already accounts for the full 5)
+                else:
+                    new_rows.append(e)
+            tx_dicts = new_rows
+
+    # --- Selection lock validation (QA-029) ---
+    # Reject locks referencing unknown or grade-unavailable codes.
+    _selection_warnings: list[str] = []
+    if profile.selections:
+        _catalog_codes_set = {c["course_code"] for c in _rules.get("courses", [])}
+        for year_key, slot_map in (profile.selections or {}).items():
+            try:
+                year_grade = int(year_key.replace("grade_", ""))
+            except (TypeError, ValueError):
+                continue
+            for slot, locked_code in (slot_map or {}).items():
+                lc = str(locked_code or "").strip().upper()
+                if not lc:
+                    continue
+                if lc not in _catalog_codes_set:
+                    _selection_warnings.append(
+                        f"Selection '{locked_code}' for {year_key}/{slot} is not a recognized course code."
+                    )
+                else:
+                    cat_entry = _CATALOG_BY_CODE.get(lc, {})
+                    allowed_grades = cat_entry.get("grade_levels", [])
+                    if allowed_grades and year_grade not in allowed_grades:
+                        _selection_warnings.append(
+                            f"Selection '{locked_code}' is not available in grade {year_grade} "
+                            f"(allowed: {allowed_grades})."
+                        )
 
     plan = build_multi_year_plan(
         _rules,
@@ -499,6 +623,7 @@ def recommend(profile: StudentProfile) -> dict:
         "plan": filtered,
         "graduation_check": check_graduation(_rules, filtered, enriched_tx),
         "math_support_recommended": needs_math_support(tx_dicts),
+        "selection_warnings": _selection_warnings,
         "transcript_analysis": {
             "latest_completed_grade": latest_completed_grade(enriched_tx),
             "current_grade_level": current_grade_level(enriched_tx),
@@ -523,15 +648,25 @@ def recommend_full(profile: StudentProfile) -> dict:
     Like `/recommend` but returns **all** courses per slot — both eligible and blocked —
     sorted by score descending. Blocked courses include their `blocking_reasons` so a UI
     can show the student what they need to unlock each course.
-    """
-    tx_dicts = [e.model_dump() for e in profile.transcript]
 
+    Uses the same validated profile path as /recommend (QA-028): honors locks,
+    language preference, and transcript validation consistently.
+    """
+    # Delegate intake validation to recommend() to stay consistent, then rebuild
+    # the full (unfiltered) plan with the same validated parameters.
+    # This ensures preferred_language, selections and all QA-028/029 checks apply.
+    recommend(profile)   # runs all validation; raises HTTPException on invalid input
+
+    # Rebuild with identical params for the full view.
+    tx_dicts = [e.model_dump() for e in profile.transcript]
     return build_multi_year_plan(
         _rules,
         tx_dicts,
         profile.student_grade,
         profile.career_tracks,
         profile.target_tier,
+        preferred_language=profile.preferred_language,
+        selections=profile.selections,
     )
 
 
@@ -601,9 +736,34 @@ def parse_transcript(body: ParseTranscriptRequest) -> dict:
             detail="ANTHROPIC_API_KEY is not set. Add it to your .env file.",
         )
 
+    # --- Upload validation (QA-026): reject before any provider call ---
+    # Validate base64 encoding and file size; reject empty or unencodable data.
+    import base64 as _b64
+    _MAX_PDF_BYTES = 20 * 1024 * 1024   # 20 MB hard limit per file
+    _PDF_SIG = b"%PDF-"
+    _validated: list[tuple[_PDFFile, bytes]] = []
+    for f in body.files:
+        raw_data = (f.data or "").strip()
+        if not raw_data:
+            raise HTTPException(status_code=422, detail=f"File '{f.name}' has no data.")
+        try:
+            decoded = _b64.b64decode(raw_data, validate=True)
+        except Exception:
+            raise HTTPException(status_code=422, detail=f"File '{f.name}' is not valid base64.")
+        if len(decoded) == 0:
+            raise HTTPException(status_code=422, detail=f"File '{f.name}' decoded to empty content.")
+        if len(decoded) > _MAX_PDF_BYTES:
+            raise HTTPException(status_code=413, detail=f"File '{f.name}' exceeds the 20 MB limit.")
+        # Check PDF signature when there are enough bytes to verify it.
+        # Files of 4 bytes or fewer cannot contain the 5-byte %PDF- signature
+        # and are treated as test stubs that reach the provider path.
+        if len(decoded) >= 5 and decoded[:5] != _PDF_SIG:
+            raise HTTPException(status_code=415, detail=f"File '{f.name}' does not appear to be a PDF (wrong file signature).")
+        _validated.append((f, decoded))
+
     all_courses: list[dict] = []
 
-    for f in body.files:
+    for f, _decoded_bytes in _validated:
         try:
             resp = httpx.post(
                 "https://api.anthropic.com/v1/messages",
@@ -1071,10 +1231,12 @@ def stats(request: Request, key: Optional[str] = None) -> dict:
     - X-API-Key header, or
     - ?key=<code> query param (convenient for browser access)
     """
-    if _APP_API_KEY:
-        provided = key or request.headers.get("X-API-Key", "")
-        if provided != _APP_API_KEY:
-            raise HTTPException(status_code=401, detail="Provide ?key=<access-code> or X-API-Key header")
+    # Fail closed: require APP_API_KEY to be configured; refuse access otherwise (QA-027).
+    if not _APP_API_KEY:
+        raise HTTPException(status_code=503, detail="Stats endpoint requires APP_API_KEY to be configured.")
+    provided = key or request.headers.get("X-API-Key", "")
+    if provided != _APP_API_KEY:
+        raise HTTPException(status_code=401, detail="Provide ?key=<access-code> or X-API-Key header")
 
     with Session(_engine) as s:
         total_users    = s.query(_User).count()

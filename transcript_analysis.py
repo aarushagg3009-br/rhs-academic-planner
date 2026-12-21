@@ -13,6 +13,7 @@ Implements the Ridge High School Program of Studies (p.11) GPA convention:
   - Grade-8 / middle-school courses never count toward HS GPA or HS credits.
 """
 from __future__ import annotations
+import re as _re
 
 # RHS p.11 quality-point tables. Each level has its own explicit table that
 # steps by ~0.33. CP A+ = 4.33, Honors A+ = 5.00, AP A+ = 5.33.
@@ -92,6 +93,17 @@ def _hs_courses(courses: list[dict]) -> list[dict]:
 def is_in_progress(course: dict) -> bool:
     """True if the course is currently being taken (interim grade, no credit yet)."""
     return str(course.get("status", "completed")).lower() == "in_progress"
+
+
+# Validated synthetic PE/Health recognizer — shared with recommender.py so both
+# the transcript-analysis and graduation-check use the same strict rule (QA-023).
+_SYNTH_PE_RE = _re.compile(r"^(PE(9|1[0-2])(-[1-4])?|HLTH(9|1[0-2])?|MS-PE)$")
+# Period/semester sub-year codes (capped at 1.25 credits each):
+_SYNTH_PE_PERIOD_RE = _re.compile(r"^(PE(9|1[0-2])-[1-4]|HLTH(9|1[0-2])?)$")
+
+def is_synthetic_pe_health(code: str) -> bool:
+    """True only for validated synthetic PE/Health codes (strict format, not just prefix)."""
+    return bool(_SYNTH_PE_RE.match(str(code or "").strip().upper()))
 
 
 _EARNING_PASS = {"P", "PASS"}

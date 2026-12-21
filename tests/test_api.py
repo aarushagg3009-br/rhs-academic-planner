@@ -31,7 +31,7 @@ async def test_health_ok(client: AsyncClient):
     assert r.status_code == 200
     data = r.json()
     assert data["status"] == "ok"
-    assert data["courses_loaded"] == 125
+    assert data["courses_loaded"] == 134  # updated for Italian chain (9 courses added)
 
 
 # ---------------------------------------------------------------------------
@@ -41,7 +41,7 @@ async def test_health_ok(client: AsyncClient):
 async def test_courses_returns_all(client: AsyncClient):
     r = await client.get("/courses")
     assert r.status_code == 200
-    assert len(r.json()) == 125
+    assert len(r.json()) == 134  # updated for Italian chain (9 courses added)
 
 
 async def test_courses_filter_by_level(client: AsyncClient):

@@ -110,8 +110,8 @@ async def test_leading_zeros_preserved_in_wams_code(client, monkeypatch):
 
 @pytest.mark.asyncio
 async def test_matched_no_placement_warns_but_keeps(client, monkeypatch):
-    # Italian 08 is a real WAMS course with no Ridge placement equivalent:
-    # kept as history and flagged, never dropped.
+    # Italian 08 (082) now maps to ITALIAN_8 — it has a Ridge placement equivalent.
+    # Verify it is kept, matched, and carries the ITALIAN_8 planner code.
     _mock_claude([
         {"course_code": "082", "name": "Italian 08", "grade": "A", "grade_level": 8, "credits": 0},
     ], monkeypatch)
@@ -119,7 +119,9 @@ async def test_matched_no_placement_warns_but_keeps(client, monkeypatch):
     r = await client.post("/parse-transcript", json=_BODY)
     data = r.json()
     assert any(c["course_code"] == "082" for c in data["courses"]), "kept as history"
-    assert any(wn["type"] == "wams_no_placement" for wn in data.get("warnings", []))
+    # 082 now has a planner code (ITALIAN_8); no wams_no_placement warning expected.
+    c082 = next(c for c in data["courses"] if c["course_code"] == "082")
+    assert c082.get("planner_code") == "ITALIAN_8"
 
 
 @pytest.mark.asyncio

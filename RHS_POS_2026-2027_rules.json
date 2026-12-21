@@ -192,6 +192,31 @@
     ],
     "ap_seminar": [
       "250A"
+    ],
+    "honors_or_ap_english_9": [
+      "210H"
+    ],
+    "english_12": [
+      "2402",
+      "240H",
+      "242A"
+    ],
+    "honors_or_ap_english_all": [
+      "210H",
+      "220H",
+      "230H",
+      "230A",
+      "240H",
+      "242A"
+    ],
+    "cp_english_all": [
+      "2100",
+      "2200",
+      "2300",
+      "2402"
+    ],
+    "ap_physics_2": [
+      "142A"
     ]
   },
   "scheduling_rules": {
@@ -569,33 +594,58 @@
       ],
       "duration": "full_year",
       "prerequisites": {
-        "type": "all_of",
+        "type": "any_of",
         "conditions": [
           {
-            "type": "any_of",
+            "type": "all_of",
             "conditions": [
               {
-                "type": "min_grade",
-                "course_codes": [
-                  "130M"
-                ],
-                "min_gpa": 3.7,
-                "label": "A-"
+                "type": "any_of",
+                "conditions": [
+                  {
+                    "type": "min_grade",
+                    "course_codes": [
+                      "130M"
+                    ],
+                    "min_gpa": 3.7,
+                    "label": "A-"
+                  },
+                  {
+                    "type": "min_grade",
+                    "course_codes": [
+                      "130H"
+                    ],
+                    "min_gpa": 2.7,
+                    "label": "B-"
+                  }
+                ]
               },
               {
-                "type": "min_grade",
-                "course_codes": [
-                  "130H"
-                ],
-                "min_gpa": 2.7,
-                "label": "B-"
+                "type": "concurrent_group",
+                "group": "precalc_or_higher",
+                "group_label": "Precalculus or higher"
               }
             ]
           },
           {
-            "type": "concurrent_group",
-            "group": "precalc_or_higher",
-            "group_label": "Precalculus or higher"
+            "type": "all_of",
+            "conditions": [
+              {
+                "type": "completed_group",
+                "group": "enriched_or_honors_biology",
+                "group_label": "Enriched or Honors Biology"
+              },
+              {
+                "type": "concurrent_group",
+                "group": "enriched_or_honors_chemistry",
+                "group_label": "Enriched or Honors Chemistry"
+              },
+              {
+                "type": "concurrent_group",
+                "group": "precalc_or_higher",
+                "group_label": "Precalculus or higher"
+              }
+            ]
           }
         ]
       },
@@ -619,24 +669,61 @@
       ],
       "duration": "full_year",
       "prerequisites": {
-        "type": "all_of",
+        "type": "any_of",
         "conditions": [
           {
-            "type": "min_grade_group",
-            "group": "any_science_enriched_or_higher",
-            "min_gpa": 2.7,
-            "label": "B-",
-            "group_label": "preceding Honors/AP science"
+            "type": "all_of",
+            "conditions": [
+              {
+                "type": "any_of",
+                "conditions": [
+                  {
+                    "type": "min_grade_group_all",
+                    "group": "any_science_honors_or_ap",
+                    "min_gpa": 2.7,
+                    "label": "B-",
+                    "group_label": "Honors or AP science"
+                  },
+                  {
+                    "type": "min_grade_group_all",
+                    "group": "any_science_enriched_or_higher",
+                    "min_gpa": 3.7,
+                    "label": "A-",
+                    "group_label": "Enriched science"
+                  }
+                ]
+              },
+              {
+                "type": "completed_group",
+                "group": "enriched_or_honors_biology",
+                "group_label": "Enriched or Honors Biology"
+              },
+              {
+                "type": "completed_group",
+                "group": "enriched_or_honors_chemistry",
+                "group_label": "Enriched or Honors Chemistry"
+              }
+            ]
           },
           {
-            "type": "completed_group",
-            "group": "enriched_or_honors_biology",
-            "group_label": "Enriched or Honors Biology"
-          },
-          {
-            "type": "completed_group",
-            "group": "enriched_or_honors_chemistry",
-            "group_label": "Enriched or Honors Chemistry"
+            "type": "all_of",
+            "conditions": [
+              {
+                "type": "grade_level",
+                "min": 12,
+                "max": 12
+              },
+              {
+                "type": "completed_group",
+                "group": "biology",
+                "group_label": "Biology"
+              },
+              {
+                "type": "completed_group",
+                "group": "chemistry",
+                "group_label": "Chemistry"
+              }
+            ]
           }
         ]
       },
@@ -657,29 +744,71 @@
       ],
       "duration": "full_year",
       "prerequisites": {
-        "type": "all_of",
+        "type": "any_of",
         "conditions": [
           {
-            "type": "min_grade_group",
-            "group": "any_science_enriched_or_higher",
-            "min_gpa": 2.7,
-            "label": "B-",
-            "group_label": "preceding Honors/AP science"
+            "type": "all_of",
+            "conditions": [
+              {
+                "type": "any_of",
+                "conditions": [
+                  {
+                    "type": "min_grade_group_all",
+                    "group": "any_science_honors_or_ap",
+                    "min_gpa": 2.7,
+                    "label": "B-",
+                    "group_label": "Honors or AP science"
+                  },
+                  {
+                    "type": "min_grade_group_all",
+                    "group": "any_science_enriched_or_higher",
+                    "min_gpa": 3.7,
+                    "label": "A-",
+                    "group_label": "Enriched science"
+                  }
+                ]
+              },
+              {
+                "type": "completed_group",
+                "group": "enriched_or_honors_biology",
+                "group_label": "Enriched or Honors Biology"
+              },
+              {
+                "type": "completed_group",
+                "group": "enriched_or_honors_chemistry",
+                "group_label": "Enriched or Honors Chemistry"
+              },
+              {
+                "type": "concurrent_group",
+                "group": "precalc_or_higher",
+                "group_label": "Precalculus or higher"
+              }
+            ]
           },
           {
-            "type": "completed_group",
-            "group": "enriched_or_honors_biology",
-            "group_label": "Enriched or Honors Biology"
-          },
-          {
-            "type": "completed_group",
-            "group": "enriched_or_honors_chemistry",
-            "group_label": "Enriched or Honors Chemistry"
-          },
-          {
-            "type": "concurrent_group",
-            "group": "precalc_or_higher",
-            "group_label": "Precalculus or higher"
+            "type": "all_of",
+            "conditions": [
+              {
+                "type": "grade_level",
+                "min": 12,
+                "max": 12
+              },
+              {
+                "type": "completed_group",
+                "group": "chemistry",
+                "group_label": "Chemistry"
+              },
+              {
+                "type": "completed_group",
+                "group": "physics",
+                "group_label": "Physics"
+              },
+              {
+                "type": "concurrent_group",
+                "group": "precalc_or_higher",
+                "group_label": "Precalculus or higher"
+              }
+            ]
           }
         ]
       },
@@ -700,24 +829,66 @@
       ],
       "duration": "full_year",
       "prerequisites": {
-        "type": "all_of",
+        "type": "any_of",
         "conditions": [
           {
-            "type": "min_grade_group",
-            "group": "any_science_enriched_or_higher",
-            "min_gpa": 2.7,
-            "label": "B-",
-            "group_label": "preceding Honors/AP science"
+            "type": "all_of",
+            "conditions": [
+              {
+                "type": "any_of",
+                "conditions": [
+                  {
+                    "type": "min_grade_group_all",
+                    "group": "any_science_honors_or_ap",
+                    "min_gpa": 2.7,
+                    "label": "B-",
+                    "group_label": "Honors or AP science"
+                  },
+                  {
+                    "type": "min_grade_group_all",
+                    "group": "any_science_enriched_or_higher",
+                    "min_gpa": 3.7,
+                    "label": "A-",
+                    "group_label": "Enriched science"
+                  }
+                ]
+              },
+              {
+                "type": "completed_group",
+                "group": "enriched_or_honors_biology",
+                "group_label": "Enriched or Honors Biology"
+              },
+              {
+                "type": "completed_group",
+                "group": "enriched_or_honors_chemistry",
+                "group_label": "Enriched or Honors Chemistry"
+              }
+            ]
           },
           {
-            "type": "completed_group",
-            "group": "enriched_or_honors_biology",
-            "group_label": "Enriched or Honors Biology"
-          },
-          {
-            "type": "completed_group",
-            "group": "enriched_or_honors_chemistry",
-            "group_label": "Enriched or Honors Chemistry"
+            "type": "all_of",
+            "conditions": [
+              {
+                "type": "grade_level",
+                "min": 12,
+                "max": 12
+              },
+              {
+                "type": "completed_group",
+                "group": "biology",
+                "group_label": "Biology"
+              },
+              {
+                "type": "completed_group",
+                "group": "chemistry",
+                "group_label": "Chemistry"
+              },
+              {
+                "type": "completed_group",
+                "group": "physics",
+                "group_label": "Physics"
+              }
+            ]
           }
         ]
       },
@@ -770,32 +941,52 @@
       ],
       "duration": "full_year",
       "prerequisites": {
-        "type": "all_of",
+        "type": "any_of",
         "conditions": [
           {
-            "type": "any_of",
+            "type": "all_of",
             "conditions": [
               {
-                "type": "min_grade_group",
-                "group": "honors_or_ap_physics1",
-                "min_gpa": 2.7,
-                "label": "B-",
-                "group_label": "Honors or AP Physics 1"
+                "type": "any_of",
+                "conditions": [
+                  {
+                    "type": "min_grade_group",
+                    "group": "honors_or_ap_physics1",
+                    "min_gpa": 2.7,
+                    "label": "B-",
+                    "group_label": "Honors or AP Physics 1"
+                  },
+                  {
+                    "type": "min_grade",
+                    "course_codes": [
+                      "140M"
+                    ],
+                    "min_gpa": 3.7,
+                    "label": "A-"
+                  }
+                ]
               },
               {
-                "type": "min_grade",
-                "course_codes": [
-                  "140M"
-                ],
-                "min_gpa": 3.7,
-                "label": "A-"
+                "type": "concurrent_group",
+                "group": "precalc_or_higher",
+                "group_label": "Precalculus or higher"
               }
             ]
           },
           {
-            "type": "concurrent_group",
-            "group": "precalc_or_higher",
-            "group_label": "Precalculus or higher"
+            "type": "all_of",
+            "conditions": [
+              {
+                "type": "completed_group",
+                "group": "honors_or_ap_physics1",
+                "group_label": "Honors or AP Physics 1"
+              },
+              {
+                "type": "concurrent_group",
+                "group": "precalc_or_higher",
+                "group_label": "Precalculus or higher"
+              }
+            ]
           }
         ]
       },
@@ -816,19 +1007,39 @@
       ],
       "duration": "full_year",
       "prerequisites": {
-        "type": "all_of",
+        "type": "any_of",
         "conditions": [
           {
-            "type": "min_grade_group",
-            "group": "ap_physics_1_or_honors_physics",
-            "min_gpa": 2.7,
-            "label": "B-",
-            "group_label": "AP Physics 1 or Honors Physics"
+            "type": "all_of",
+            "conditions": [
+              {
+                "type": "min_grade_group",
+                "group": "ap_physics_1_or_honors_physics",
+                "min_gpa": 2.7,
+                "label": "B-",
+                "group_label": "AP Physics 1 or Honors Physics"
+              },
+              {
+                "type": "concurrent_group",
+                "group": "ap_calc_ab_or_bc",
+                "group_label": "AP Calculus AB or BC (REQUIRED corequisite)"
+              }
+            ]
           },
           {
-            "type": "concurrent_group",
-            "group": "ap_calc_ab_or_bc",
-            "group_label": "AP Calculus AB or BC (REQUIRED corequisite)"
+            "type": "all_of",
+            "conditions": [
+              {
+                "type": "completed_group",
+                "group": "ap_physics_2",
+                "group_label": "AP Physics 2"
+              },
+              {
+                "type": "concurrent_group",
+                "group": "ap_calc_ab_or_bc",
+                "group_label": "AP Calculus AB or BC (REQUIRED corequisite)"
+              }
+            ]
           }
         ]
       },
@@ -1063,7 +1274,7 @@
       ],
       "duration": "full_year",
       "prerequisites": {
-        "type": "all_of",
+        "type": "any_of",
         "conditions": [
           {
             "type": "min_grade",
@@ -1372,18 +1583,18 @@
         "type": "any_of",
         "conditions": [
           {
-            "type": "min_grade_group",
-            "group": "honors_or_ap_english_10",
+            "type": "prior_year_min_grade_group",
+            "group": "honors_or_ap_english_all",
             "min_gpa": 2.7,
             "label": "B-",
-            "group_label": "prior Honors/AP English"
+            "group_label": "Honors or AP English"
           },
           {
-            "type": "min_grade_group",
-            "group": "english_9",
+            "type": "prior_year_min_grade_group",
+            "group": "cp_english_all",
             "min_gpa": 3.7,
             "label": "A-",
-            "group_label": "prior CP English"
+            "group_label": "CP English"
           }
         ]
       },
@@ -1407,6 +1618,14 @@
         "type": "all_of",
         "conditions": [
           {
+            "type": "min_grade",
+            "course_codes": [
+              "250A"
+            ],
+            "min_gpa": 0.7,
+            "label": "D- (passed AP Seminar)"
+          },
+          {
             "type": "exam_taken",
             "course_codes": [
               "250A"
@@ -1417,14 +1636,18 @@
             "type": "any_of",
             "conditions": [
               {
-                "type": "completed_group",
-                "group": "english_10",
-                "group_label": "English 10"
+                "type": "prior_year_min_grade_group",
+                "group": "honors_or_ap_english_all",
+                "min_gpa": 2.7,
+                "label": "B-",
+                "group_label": "Honors or AP English"
               },
               {
-                "type": "completed_group",
-                "group": "honors_or_ap_english_11",
-                "group_label": "Honors/AP English 11"
+                "type": "prior_year_min_grade_group",
+                "group": "cp_english_all",
+                "min_gpa": 3.7,
+                "label": "A-",
+                "group_label": "CP English"
               }
             ]
           }
@@ -2119,6 +2342,7 @@
       },
       "constraints": {
         "fulfills": [
+          "math_elective",
           "career_education_21c"
         ]
       }
@@ -2141,6 +2365,7 @@
       },
       "constraints": {
         "fulfills": [
+          "math_elective",
           "career_education_21c"
         ]
       }
@@ -2184,6 +2409,11 @@
             "label": "B"
           }
         ]
+      },
+      "constraints": {
+        "fulfills": [
+          "math_elective"
+        ]
       }
     },
     {
@@ -2204,6 +2434,11 @@
         ],
         "min_gpa": 3.7,
         "label": "A-"
+      },
+      "constraints": {
+        "fulfills": [
+          "math_elective"
+        ]
       }
     },
     {
@@ -4115,6 +4350,278 @@
         ],
         "mandatory": true,
         "note": "Physical Education and Health 12. 5 scheduled credits; 3.75 minimum earned per attendance year."
+      }
+    },
+    {
+      "course_code": "4610",
+      "name": "Italian I",
+      "department": "World Languages",
+      "level": "CP",
+      "credits": 5.0,
+      "grade_levels": [
+        9,
+        10,
+        11,
+        12
+      ],
+      "duration": "full_year",
+      "prerequisites": {
+        "type": "none"
+      },
+      "constraints": {
+        "fulfills": [
+          "world_language"
+        ],
+        "ms_equivalent": "ITALIAN_8"
+      }
+    },
+    {
+      "course_code": "4620",
+      "name": "Italian II",
+      "department": "World Languages",
+      "level": "CP",
+      "credits": 5.0,
+      "grade_levels": [
+        9,
+        10,
+        11,
+        12
+      ],
+      "duration": "full_year",
+      "prerequisites": {
+        "type": "min_grade",
+        "course_codes": [
+          "4610",
+          "ITALIAN_8"
+        ],
+        "min_gpa": 1.7,
+        "label": "C-"
+      },
+      "constraints": {
+        "fulfills": [
+          "world_language"
+        ]
+      }
+    },
+    {
+      "course_code": "462H",
+      "name": "Honors Italian II",
+      "department": "World Languages",
+      "level": "Honors",
+      "credits": 5.0,
+      "grade_levels": [
+        9,
+        10,
+        11,
+        12
+      ],
+      "duration": "full_year",
+      "prerequisites": {
+        "type": "min_grade",
+        "course_codes": [
+          "4610",
+          "ITALIAN_8"
+        ],
+        "min_gpa": 3.7,
+        "label": "A-"
+      },
+      "constraints": {
+        "fulfills": [
+          "world_language"
+        ]
+      }
+    },
+    {
+      "course_code": "4630",
+      "name": "Italian III",
+      "department": "World Languages",
+      "level": "CP",
+      "credits": 5.0,
+      "grade_levels": [
+        9,
+        10,
+        11,
+        12
+      ],
+      "duration": "full_year",
+      "prerequisites": {
+        "type": "min_grade",
+        "course_codes": [
+          "4620",
+          "462H"
+        ],
+        "min_gpa": 1.7,
+        "label": "C-"
+      },
+      "constraints": {
+        "fulfills": [
+          "world_language"
+        ]
+      }
+    },
+    {
+      "course_code": "463H",
+      "name": "Honors Italian III",
+      "department": "World Languages",
+      "level": "Honors",
+      "credits": 5.0,
+      "grade_levels": [
+        9,
+        10,
+        11,
+        12
+      ],
+      "duration": "full_year",
+      "prerequisites": {
+        "type": "any_of",
+        "conditions": [
+          {
+            "type": "min_grade",
+            "course_codes": [
+              "4620"
+            ],
+            "min_gpa": 3.7,
+            "label": "A-"
+          },
+          {
+            "type": "min_grade",
+            "course_codes": [
+              "462H"
+            ],
+            "min_gpa": 2.7,
+            "label": "B-"
+          }
+        ]
+      },
+      "constraints": {
+        "fulfills": [
+          "world_language"
+        ]
+      }
+    },
+    {
+      "course_code": "4650",
+      "name": "Italian Culture and Society A",
+      "department": "World Languages",
+      "level": "CP",
+      "credits": 5.0,
+      "grade_levels": [
+        10,
+        11,
+        12
+      ],
+      "duration": "full_year",
+      "prerequisites": {
+        "type": "min_grade",
+        "course_codes": [
+          "4630",
+          "463H",
+          "4660"
+        ],
+        "min_gpa": 1.7,
+        "label": "C-"
+      },
+      "constraints": {
+        "fulfills": [
+          "world_language"
+        ],
+        "biannual": true,
+        "biannual_parity": "even"
+      }
+    },
+    {
+      "course_code": "4660",
+      "name": "Italian Culture and Society B",
+      "department": "World Languages",
+      "level": "CP",
+      "credits": 5.0,
+      "grade_levels": [
+        10,
+        11,
+        12
+      ],
+      "duration": "full_year",
+      "prerequisites": {
+        "type": "min_grade",
+        "course_codes": [
+          "4630",
+          "463H",
+          "4650"
+        ],
+        "min_gpa": 1.7,
+        "label": "C-"
+      },
+      "constraints": {
+        "fulfills": [
+          "world_language"
+        ],
+        "biannual": true,
+        "biannual_parity": "odd"
+      }
+    },
+    {
+      "course_code": "464H",
+      "name": "Honors Italian IV",
+      "department": "World Languages",
+      "level": "Honors",
+      "credits": 5.0,
+      "grade_levels": [
+        10,
+        11,
+        12
+      ],
+      "duration": "full_year",
+      "prerequisites": {
+        "type": "any_of",
+        "conditions": [
+          {
+            "type": "min_grade",
+            "course_codes": [
+              "4630"
+            ],
+            "min_gpa": 3.7,
+            "label": "A-"
+          },
+          {
+            "type": "min_grade",
+            "course_codes": [
+              "463H"
+            ],
+            "min_gpa": 2.7,
+            "label": "B-"
+          }
+        ]
+      },
+      "constraints": {
+        "fulfills": [
+          "world_language"
+        ]
+      }
+    },
+    {
+      "course_code": "466A",
+      "name": "AP Italian Language and Culture",
+      "department": "World Languages",
+      "level": "AP",
+      "credits": 5.0,
+      "grade_levels": [
+        11,
+        12
+      ],
+      "duration": "full_year",
+      "prerequisites": {
+        "type": "min_grade",
+        "course_codes": [
+          "464H"
+        ],
+        "min_gpa": 2.7,
+        "label": "B-"
+      },
+      "constraints": {
+        "fulfills": [
+          "world_language"
+        ],
+        "summer_work": true
       }
     }
   ]

@@ -33,7 +33,7 @@ _WAMS_TO_PLANNER: dict[str, str] = {
     "780": "SCI8",         # Science 08
     "880": "SS8",          # Social Studies 08
     "081": "FR_8",         # French 08
-    # "082" Italian 08   → Ridge offers no Italian; kept as history
+    "082": "ITALIAN_8",    # Italian 08
     "083": "LATIN_8",      # Latin 08
     "084": "SPAN_8",       # Spanish 08
     "084B": "MS-SP8B",     # Spanish 1B
