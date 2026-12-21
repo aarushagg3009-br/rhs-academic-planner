@@ -278,6 +278,12 @@ class EvaluateRequest(BaseModel):
         le=12,
         description="Grade the student is entering",
     )
+    school_year_start: Optional[int] = Field(
+        default=None,
+        ge=2020,
+        le=2050,
+        description="Fall start year of the school year (e.g. 2026 for 2026-27). Used to enforce biannual course availability. If omitted, rotation is flagged for counselor confirmation.",
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -366,7 +372,8 @@ def evaluate_course(
     """
     code = course_code.strip().upper()
     tx_dicts = [e.model_dump() for e in body.transcript]
-    result = evaluate(_rules, tx_dicts, code, body.student_grade)
+    result = evaluate(_rules, tx_dicts, code, body.student_grade,
+                      school_year_start=body.school_year_start)
     if result["course_name"] == "UNKNOWN":
         raise HTTPException(status_code=404, detail=f"Course code '{code}' not found in the catalog")
     return result
@@ -432,44 +439,24 @@ def _enrich_for_analysis(entry: dict) -> dict:
     return out
 
 
-@app.post("/recommend", tags=["planning"])
-def recommend(profile: StudentProfile) -> dict:
+def _prepare_eligible_tx(profile: StudentProfile) -> tuple[list[dict], list[str]]:
     """
-    Build a personalized course plan for the given student profile.
+    Run the full transcript validation and normalization pipeline.
 
-    Returns the top 3 **eligible** courses per schedule slot
-    (english, math, science, social_studies, world_language, elective_1, elective_2, pe_health)
-    for the entering grade. If the student is in grades 9–11, a projected Year 2 slate
-    is also included based on simulated completion of Year 1 core courses at a B+ grade.
-
-    Courses are ranked by a weighted score: base level score + career track bonus × college tier multiplier.
+    Returns (eligible_tx, selection_warnings).  Raises HTTPException on invalid
+    input.  Both /recommend and /recommend/full must call this so they operate on
+    the same validated, capped, deduplicated dataset.
     """
     raw_tx = [e.model_dump() for e in profile.transcript]
 
-    # Backend validation gate — never rely on the frontend alone. This pass:
-    #  (QA-005) rejects negative credits and normalizes impossible credit
-    #           overrides for recognized courses to their catalog value;
-    #  (QA-008) zeroes credits for HS rows whose code is neither in the catalog
-    #           nor a supported synthetic PE/Health record, so unrecognized
-    #           courses never contribute arbitrary credits/GPA/graduation until
-    #           corrected to a recognized code (or explicitly validated);
-    #  (QA-004/009) collapses only EXACT duplicates and rejects conflicting
-    #           records (same course + grade year but a different grade, status
-    #           or credit value) rather than silently taking the first. Distinct
-    #           enrollments in other grade years (repeats / credit recovery) kept.
     def _glevel(e) -> int:
         try:
             return int(e.get("grade_level") or 0)
         except (TypeError, ValueError):
             return 0
 
-    # Sort by grade_level ascending so all repeat/recovery logic processes
-    # chronologically regardless of submission order (QA-033).
     raw_tx.sort(key=lambda e: _glevel(e))
 
-    # Pre-normalise catalog credits once so the dedup signature is stable (QA-033):
-    # a row whose user-supplied credits differ only because they exceed the catalog
-    # value will be capped before the duplicate key is computed.
     def _normalise_credits(e: dict, code: str, in_catalog: bool, synthetic_pe: bool) -> dict:
         label = code or str(e.get("name", "") or "course")
         cr = e.get("credits")
@@ -503,38 +490,28 @@ def recommend(profile: StudentProfile) -> dict:
         in_catalog = code in _CATALOG_BY_CODE
         synthetic_pe = (not in_catalog) and _is_synthetic_pe_health(code)
 
-        # --- PE code/year consistency: PE9-* codes must be in grade year 9, etc.
         if synthetic_pe and glevel >= 9:
             m = _SYNTHETIC_PE_RE.match(code)
-            if m and m.group(2):  # has a numeric year in the code (PE9/PE10/etc.)
+            if m and m.group(2):
                 code_year = int(m.group(2))
                 if code_year != glevel:
-                    # Wrong grade year — zero out credits, treat as unrecognized
                     e = {**e, "credits": 0, "unrecognized_code": True}
                     tx_dicts.append(e)
                     continue
 
-        # --- Future-year exclusion: any record whose grade_level exceeds the
-        # student's entering grade cannot be real history and must not contribute
-        # to GPA, credits, graduation, or prerequisite evaluation — regardless of
-        # status. Current-year records (grade_level == entering) are always kept.
         entering = profile.student_grade
         if glevel >= 9 and glevel > entering:
             e = {**e, "credits": 0, "_future_year": True}
 
-        # --- provisional_grade=True + completed (QA-024) ---
         if e.get("provisional_grade") and status == "completed":
             e = {**e, "status": "in_progress"}
             status = "in_progress"
 
-        # --- Normalize credits before dedup key (QA-033) ---
         e = _normalise_credits(e, code, in_catalog, synthetic_pe)
 
-        # --- Unrecognized course codes earn nothing automatically (QA-008/QA-011) ---
         if glevel >= 9 and code and not in_catalog and not synthetic_pe and not e.get("unrecognized_code"):
             e = {**e, "credits": 0, "unrecognized_code": True}
 
-        # --- Duplicate / conflict handling (QA-004 / QA-009) ---
         if code:
             key = (code, glevel)
             sig = (grade, status, e.get("credits"))
@@ -548,25 +525,25 @@ def recommend(profile: StudentProfile) -> dict:
                             f"value. Resolve the conflict before generating a plan."
                         ),
                     )
-                continue  # exact duplicate — already counted once, skip
+                continue
             _seen[key] = sig
         tx_dicts.append(e)
 
     # --- Cross-year repeat / credit-recovery logic (QA-033) ---
-    # Process chronologically (already sorted above). Rules:
-    #   • Same code, same category: fail (E/F) → allow one recovery attempt.
-    #     Once a recovery succeeds, any further same-code enrollment is rejected
-    #     so a fail + 2 passes doesn't earn double credit.
-    #   • Different codes, same EXCLUSIVE category (e.g. 304H fail → 3040 pass):
-    #     treat as credit recovery at a different rigor level (school-policy
-    #     supported); do NOT block — award only the passing enrollment's credit.
     _FAIL_GRADES = {"E", "F"}
     _EXCLUSIVE_CATS = {"geometry", "algebra_1", "algebra_2"}
-    _all_codes_seen: dict[str, tuple[str, int, bool]] = {}  # code->(grade,year,passed)
-    _cat_first_pass: dict[str, tuple[str, int]] = {}        # cat->(code,year) first passing
-    _cat_first_fail: dict[str, tuple[str, int]] = {}        # cat->(code,year) first failing
+    _all_codes_seen: dict[str, tuple[str, int, bool]] = {}
+    _cat_first_pass: dict[str, tuple[str, int]] = {}
+    _cat_first_fail: dict[str, tuple[str, int]] = {}
     new_tx: list[dict] = []
     for e in tx_dicts:
+        # Future-year records are not real history — skip them here so they never
+        # trigger a false "already completed" 422 for a past-year enrollment of the
+        # same course code.
+        if e.get("_future_year"):
+            new_tx.append(e)
+            continue
+
         code = str(e.get("course_code", "")).strip().upper()
         grade = str(e.get("grade", "")).strip().upper()
         glevel = _glevel(e)
@@ -575,12 +552,10 @@ def recommend(profile: StudentProfile) -> dict:
         fulfills = cat_entry.get("constraints", {}).get("fulfills", [])
         skip = False
 
-        # Same-code cross-year check
         if code and code in _all_codes_seen:
             prev_grade, prev_year, prev_passed = _all_codes_seen[code]
             if prev_year != glevel:
                 if prev_passed:
-                    # Already earned credit → reject additional enrollment
                     raise HTTPException(
                         status_code=422,
                         detail=(
@@ -589,28 +564,22 @@ def recommend(profile: StudentProfile) -> dict:
                             f"additional credit."
                         ),
                     )
-                # Previous attempt was a fail — this is a valid recovery attempt.
-                # Update the record (recovery replaces the fail in the seen map).
         if code and code not in _all_codes_seen:
             _all_codes_seen[code] = (grade, glevel, passed)
         elif code:
-            _all_codes_seen[code] = (grade, glevel, passed)  # update with newest
+            _all_codes_seen[code] = (grade, glevel, passed)
 
-        # Same-category different-code (recovery at different rigor level)
         for cat in fulfills:
             if cat not in _EXCLUSIVE_CATS:
                 continue
             if cat in _cat_first_pass:
                 prev_code, prev_year = _cat_first_pass[cat]
                 if prev_code != code:
-                    # A different-code same-category enrollment after a pass: skip
-                    # (the first passing enrollment already earned the credit).
                     skip = True
                     break
             elif cat in _cat_first_fail:
                 prev_code, prev_year = _cat_first_fail[cat]
                 if prev_code != code and passed:
-                    # Recovery at different rigor: allow the pass, record it.
                     _cat_first_pass[cat] = (code, glevel)
                 elif prev_code == code and passed:
                     _cat_first_pass[cat] = (code, glevel)
@@ -626,15 +595,13 @@ def recommend(profile: StudentProfile) -> dict:
     tx_dicts = new_tx
 
     # --- Mutually exclusive credit variants (same grade year) ---
-    # A parent course (e.g. 7464) and any of its credit variants (7464_2.0, 7464_4.0),
-    # or two variants of the same parent, cannot appear in the same grade year.
-    _mutex_year_seen: dict[tuple[str, int], str] = {}  # (canonical_parent, year) → code
+    _mutex_year_seen: dict[tuple[str, int], str] = {}
     for _e in tx_dicts:
         _mc = str(_e.get("course_code", "")).strip().upper()
         _mgl = _glevel(_e)
         if _mc not in _MUTEX_CODES:
             continue
-        _canonical = _VARIANT_PARENT.get(_mc, _mc)  # variant→parent; parent→itself
+        _canonical = _VARIANT_PARENT.get(_mc, _mc)
         _mkey = (_canonical, _mgl)
         if _mkey in _mutex_year_seen and _mutex_year_seen[_mkey] != _mc:
             raise HTTPException(
@@ -648,29 +615,22 @@ def recommend(profile: StudentProfile) -> dict:
         _mutex_year_seen[_mkey] = _mc
 
     # --- PE/Health year-total cap (QA-023 + QA-033) ---
-    # Full-year PE (PE9 catalog + synthetic) + marking-period codes (PE9-1..4)
-    # + same-year Health (HLTH9) must not exceed 5 credits per grade year.
     _PE_YEAR_RE = re.compile(r"^PE(9|1[0-2])$")
     def _is_pe_health_any(code: str) -> bool:
         return bool(_PE_YEAR_RE.match(code)) or _is_synthetic_pe_health(code)
     def _effective_credits(e: dict) -> float:
-        """Credits after catalog lookup (mirrors _enrich_for_analysis behaviour)."""
         cr = e.get("credits")
         if cr is not None:
             return float(cr)
         code = str(e.get("course_code","")).strip().upper()
         return float(_CATALOG_BY_CODE.get(code, {}).get("credits") or 0)
     for glevel_i in range(9, 13):
-        # Collect ALL PE/Health rows for this grade year (catalog + synthetic)
         pe_rows = [e for e in tx_dicts if _is_pe_health_any(e.get("course_code","").upper()) and _glevel(e) == glevel_i]
         if not pe_rows:
             continue
         total = sum(_effective_credits(e) for e in pe_rows)
         if total <= _MAX_SYNTHETIC_PE_CREDITS:
             continue
-        # Keep full-year catalog code (PE9) first, then fill remaining for period/health subs.
-        # Only PASSING full-year rows count toward the year_total for cap purposes — a failed
-        # PE must not consume the annual capacity and suppress earned Health credits.
         _FAIL_GRADES_SET = {"E", "F"}
         year_code = f"PE{glevel_i}"
         year_rows = [e for e in pe_rows if e.get("course_code","").upper() == year_code]
@@ -687,13 +647,11 @@ def recommend(profile: StudentProfile) -> dict:
                 remaining -= take
                 if take > 0:
                     new_rows.append({**e, "credits": take})
-                # else drop — year code already covers the full 5
             else:
                 new_rows.append(e)
         tx_dicts = new_rows
 
     # --- Selection lock validation (QA-029) ---
-    # Reject locks referencing unknown or grade-unavailable codes.
     _selection_warnings: list[str] = []
     if profile.selections:
         _catalog_codes_set = {c["course_code"] for c in _rules.get("courses", [])}
@@ -704,7 +662,6 @@ def recommend(profile: StudentProfile) -> dict:
                 year_grade = int(year_key.replace("grade_", ""))
             except (TypeError, ValueError):
                 continue
-            # Malformed slot_map (not a dict) → 422 immediately (QA-033)
             if not isinstance(slot_map, dict):
                 raise HTTPException(
                     status_code=422,
@@ -727,7 +684,6 @@ def recommend(profile: StudentProfile) -> dict:
                             f"Selection '{locked_code}' is not available in grade {year_grade} "
                             f"(allowed: {allowed_grades})."
                         )
-                    # Warn if the slot is not recognized
                     elif slot not in _known_slots:
                         _selection_warnings.append(
                             f"Slot '{slot}' in {year_key} is not a recognized schedule slot."
@@ -741,10 +697,17 @@ def recommend(profile: StudentProfile) -> dict:
                                 f"not '{slot}' — it will be ignored or may produce unexpected results."
                             )
                         else:
-                            # Pre-check eligibility; warn if the course is not currently
-                            # eligible so the student is not silently locked into it.
                             from evaluator import evaluate
-                            eval_result = evaluate(_rules, tx_dicts, lc, year_grade)
+                            # Compute the school year for this selection grade so rotation-
+                            # blocked biannual courses are flagged, not silently allowed.
+                            sel_school_year = (
+                                profile.school_year_start + (year_grade - profile.student_grade)
+                                if profile.school_year_start is not None else None
+                            )
+                            eval_result = evaluate(
+                                _rules, tx_dicts, lc, year_grade,
+                                school_year_start=sel_school_year,
+                            )
                             if not eval_result.get("eligible", True):
                                 reasons = "; ".join(eval_result.get("reasons", []))
                                 _selection_warnings.append(
@@ -752,9 +715,23 @@ def recommend(profile: StudentProfile) -> dict:
                                     f"eligible with this transcript: {reasons}"
                                 )
 
-    # Strip future-year rows before plan building and enrichment — they are not part
-    # of the student's history and must not enter GPA, credits, graduation or prereqs.
     eligible_tx = [e for e in tx_dicts if not e.get("_future_year")]
+    return eligible_tx, _selection_warnings
+
+
+@app.post("/recommend", tags=["planning"])
+def recommend(profile: StudentProfile) -> dict:
+    """
+    Build a personalized course plan for the given student profile.
+
+    Returns the top 3 **eligible** courses per schedule slot
+    (english, math, science, social_studies, world_language, elective_1, elective_2, pe_health)
+    for the entering grade. If the student is in grades 9–11, a projected Year 2 slate
+    is also included based on simulated completion of Year 1 core courses at a B+ grade.
+
+    Courses are ranked by a weighted score: base level score + career track bonus × college tier multiplier.
+    """
+    eligible_tx, _selection_warnings = _prepare_eligible_tx(profile)
 
     plan = build_multi_year_plan(
         _rules,
@@ -784,7 +761,7 @@ def recommend(profile: StudentProfile) -> dict:
     return {
         "plan": filtered,
         "graduation_check": check_graduation(_rules, filtered, enriched_tx),
-        "math_support_recommended": needs_math_support(tx_dicts),
+        "math_support_recommended": needs_math_support(eligible_tx),
         "selection_warnings": _selection_warnings,
         "transcript_analysis": {
             "latest_completed_grade": latest_completed_grade(enriched_tx),
@@ -814,20 +791,12 @@ def recommend_full(profile: StudentProfile) -> dict:
     Uses the same validated profile path as /recommend (QA-028): honors locks,
     language preference, and transcript validation consistently.
     """
-    # Delegate intake validation to recommend() to stay consistent, then rebuild
-    # the full (unfiltered) plan with the same validated parameters.
-    # This ensures preferred_language, selections and all QA-028/029 checks apply.
-    recommend(profile)   # runs all validation; raises HTTPException on invalid input
-
-    # Rebuild with identical params for the full view; exclude future-year rows.
-    entering = profile.student_grade
-    tx_dicts = [
-        e.model_dump() for e in profile.transcript
-        if int(e.grade_level or 0) <= entering
-    ]
+    # Run the full normalization pipeline (credit cap, dedup, PE cap, mutex, etc.)
+    # so the plan is built from the same validated dataset as /recommend.
+    eligible_tx, _ = _prepare_eligible_tx(profile)
     return build_multi_year_plan(
         _rules,
-        tx_dicts,
+        eligible_tx,
         profile.student_grade,
         profile.career_tracks,
         profile.target_tier,
