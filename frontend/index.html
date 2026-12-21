@@ -1066,6 +1066,40 @@
     .modal-overlay:not(.open) { opacity:0; pointer-events:none; }
     .modal-overlay.open { opacity:1; }
     .modal-v2 { animation: fadeInUp .2s ease; }
+
+    /* ── Feedback modal / mobile bottom-sheet ── */
+    .feedback-sheet {
+      background:#fff; border-radius:12px; width:100%; max-width:440px;
+      box-shadow:0 8px 40px rgba(0,0,0,.18); animation:fadeInUp .2s ease;
+      display:flex; flex-direction:column; max-height:90vh;
+    }
+    .fs-head {
+      display:flex; align-items:center; justify-content:space-between;
+      padding:16px 20px 14px; border-bottom:1px solid var(--g200); flex-shrink:0;
+    }
+    .fs-head-title { font-size:16px; font-weight:700; color:var(--text); }
+    .fs-close {
+      background:none; border:none; cursor:pointer; color:var(--g400);
+      font-size:20px; line-height:1; padding:4px 6px; border-radius:4px;
+      transition:color .15s;
+    }
+    .fs-close:hover { color:var(--text); }
+    .fs-body { padding:20px; overflow-y:auto; }
+    .fs-privacy {
+      font-size:12px; color:var(--g500); background:var(--g100);
+      border-radius:6px; padding:8px 10px; margin-bottom:16px;
+    }
+    .fs-stars { display:flex; gap:4px; margin-bottom:16px; }
+    .fs-star-btn {
+      font-size:34px; background:none; border:none; cursor:pointer;
+      padding:0 2px; line-height:1; transition:color .12s, transform .1s;
+    }
+    .fs-star-btn:hover { transform: scale(1.15); }
+    .fs-char { font-size:11px; color:var(--g400); text-align:right; margin-top:3px; }
+    @media (max-width:760px) {
+      .feedback-sheet { border-radius:16px 16px 0 0; max-width:100%; max-height:85vh; }
+      #feedback-modal.modal-overlay { align-items:flex-end; padding:0; }
+    }
   </style>
 </head>
 <body>
@@ -1360,7 +1394,7 @@
         <p style="font-size:12px;color:var(--g500);margin-bottom:12px;">Please do not include personal or academic information in feedback comments.</p>
         <div class="fgroup" style="margin-bottom:14px;">
           <label for="feedback-comment">Comments <span style="font-weight:400;color:var(--g400)">(optional)</span></label>
-          <textarea id="feedback-comment" placeholder="Any suggestions or feedback?"
+          <textarea id="feedback-comment" maxlength="1000" placeholder="Any suggestions or feedback?"
             style="width:100%;padding:8px 10px;border:1px solid var(--g300);border-radius:6px;font-size:14px;font-family:inherit;resize:vertical;min-height:70px;transition:border-color .15s,box-shadow .15s;"
             onfocus="this.style.borderColor='var(--blue)';this.style.boxShadow='0 0 0 3px var(--blue-light)'"
             onblur="this.style.borderColor='var(--g300)';this.style.boxShadow='none'"></textarea>
@@ -1385,6 +1419,34 @@
     </div><!-- /view-area -->
   </div><!-- /main -->
 </div><!-- /shell -->
+
+<!-- ── Feedback modal ── -->
+<div class="modal-overlay" id="feedback-modal" onclick="if(event.target===this)closeFeedbackModal()">
+  <div class="feedback-sheet" role="dialog" aria-modal="true" aria-labelledby="fm-title">
+    <div class="fs-head">
+      <span class="fs-head-title" id="fm-title" tabindex="-1">Rate Your Experience</span>
+      <button class="fs-close" onclick="closeFeedbackModal()" aria-label="Close">&#10005;</button>
+    </div>
+    <div class="fs-body">
+      <p style="font-size:14px;color:var(--g500);margin-bottom:16px;">How helpful was the academic planner?</p>
+      <div class="fs-stars" id="fm-star-row" role="group" aria-label="Star rating"></div>
+      <div class="fs-privacy">Please do not include personal or academic information in feedback comments.</div>
+      <div class="fgroup" style="margin-bottom:4px;">
+        <label for="fm-comment">Comments <span style="font-weight:400;color:var(--g400)">(optional)</span></label>
+        <textarea id="fm-comment" maxlength="1000" placeholder="Any suggestions or feedback?"
+          style="width:100%;padding:8px 10px;border:1px solid var(--g300);border-radius:6px;font-size:14px;font-family:inherit;resize:vertical;min-height:70px;transition:border-color .15s,box-shadow .15s;box-sizing:border-box;"
+          onfocus="this.style.borderColor='var(--blue)';this.style.boxShadow='0 0 0 3px var(--blue-light)'"
+          onblur="this.style.borderColor='var(--g300)';this.style.boxShadow='none'"
+          oninput="document.getElementById('fm-char-count').textContent=this.value.length+' / 1000'"></textarea>
+        <div class="fs-char" id="fm-char-count">0 / 1000</div>
+      </div>
+      <div style="margin-top:14px;">
+        <button class="btn btn-primary btn-sm" id="fm-submit-btn" onclick="submitFeedbackModal()">Submit Feedback</button>
+      </div>
+      <div id="fm-msg" style="margin-top:10px;"></div>
+    </div>
+  </div>
+</div>
 
 <!-- ── Course detail modal (v2) ── -->
 <div class="modal-overlay" id="course-modal" onclick="if(event.target===this)closeCourseDetail()">
@@ -1479,13 +1541,7 @@
   }
 
   function navToFeedback() {
-    document.getElementById('view-welcome').classList.remove('active');
-    document.querySelector('.wrap').style.display = '';
-    setActiveNav('plan');
-    const fb = document.getElementById('feedback-section');
-    if (fb && fb.style.display !== 'none') {
-      setTimeout(() => fb.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
-    }
+    openFeedbackModal();
   }
 
   function startSample() {
@@ -2462,6 +2518,78 @@
       btn.style.display = 'none';
     } catch {
       document.getElementById('feedback-msg').innerHTML =
+        '<div class="alert alert-err">&#9888;&nbsp;Could not submit. Please try again.</div>';
+      btn.disabled = false;
+      btn.textContent = 'Submit Feedback';
+    }
+  }
+
+  // ── Feedback modal ──────────────────────────────────────────────────────────
+  let fmSelectedRating = 0;
+  let fmSubmitted = false;
+
+  function renderModalStars(selected) {
+    document.getElementById('fm-star-row').innerHTML = [1,2,3,4,5].map(n =>
+      `<button class="fs-star-btn" onclick="selectModalRating(${n})" title="${n} star${n>1?'s':''}"
+        aria-label="${n} star${n>1?'s':''}" style="color:${n <= selected ? '#f59e0b' : 'var(--g300)'}">&#9733;</button>`
+    ).join('');
+  }
+
+  function selectModalRating(n) {
+    fmSelectedRating = n;
+    renderModalStars(n);
+    document.getElementById('fm-msg').innerHTML = '';
+  }
+
+  function openFeedbackModal() {
+    const modal = document.getElementById('feedback-modal');
+    modal.classList.add('open');
+    document.body.style.overflow = 'hidden';
+    if (!fmSubmitted) {
+      fmSelectedRating = 0;
+      document.getElementById('fm-comment').value = '';
+      document.getElementById('fm-char-count').textContent = '0 / 1000';
+      document.getElementById('fm-msg').innerHTML = '';
+      const btn = document.getElementById('fm-submit-btn');
+      btn.disabled = false;
+      btn.style.display = '';
+      btn.textContent = 'Submit Feedback';
+      renderModalStars(0);
+    }
+    setTimeout(() => document.getElementById('fm-title').focus(), 50);
+  }
+
+  function closeFeedbackModal() {
+    document.getElementById('feedback-modal').classList.remove('open');
+    document.body.style.overflow = '';
+  }
+
+  async function submitFeedbackModal() {
+    if (!fmSelectedRating) {
+      document.getElementById('fm-msg').innerHTML =
+        '<div class="alert alert-err">&#9888;&nbsp;Please select a star rating first.</div>';
+      return;
+    }
+    const btn = document.getElementById('fm-submit-btn');
+    btn.disabled = true;
+    btn.textContent = 'Submitting...';
+    try {
+      const res = await fetch(`${API}/feedback`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          user_id: userId,
+          rating: fmSelectedRating,
+          comment: document.getElementById('fm-comment').value.trim(),
+        }),
+      });
+      if (!res.ok) throw new Error(res.status);
+      fmSubmitted = true;
+      document.getElementById('fm-msg').innerHTML =
+        '<div class="alert alert-ok">&#10003;&nbsp;Thanks for your feedback!</div>';
+      btn.style.display = 'none';
+    } catch {
+      document.getElementById('fm-msg').innerHTML =
         '<div class="alert alert-err">&#9888;&nbsp;Could not submit. Please try again.</div>';
       btn.disabled = false;
       btn.textContent = 'Submit Feedback';
