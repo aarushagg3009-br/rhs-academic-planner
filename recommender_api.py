@@ -156,6 +156,11 @@ async def serve_stats_dashboard():
     html = (Path(__file__).parent / "frontend" / "stats.html").read_text()
     return HTMLResponse(content=html)
 
+@app.get("/privacy", response_class=HTMLResponse)
+async def serve_privacy():
+    html = (Path(__file__).parent / "frontend" / "privacy.html").read_text()
+    return HTMLResponse(content=html)
+
 # ---------------------------------------------------------------------------
 # Shared type aliases
 # ---------------------------------------------------------------------------

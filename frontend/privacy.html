@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Notice — Academic Planner</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --blue:       #104F40;
+      --blue-dark:  #0d3d31;
+      --blue-light: #E7F3ED;
+      --blue-mid:   #24765A;
+      --gold:       #D4AF37;
+      --g50:  #F7F8FA;
+      --g100: #f1f5f4;
+      --g200: #E2E8F0;
+      --g400: #94a3b8;
+      --g500: #64748B;
+      --g700: #334155;
+      --g900: #182921;
+      --r: 14px;
+      --sh: 0 1px 3px rgba(0,0,0,.06), 0 2px 8px rgba(0,0,0,.04);
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--g50);
+      color: var(--g900);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    .nav {
+      background: linear-gradient(135deg, #16412d 0%, #1b5e3f 100%);
+      color: #fff;
+      height: 60px;
+      display: flex;
+      align-items: center;
+      padding: 0 24px;
+      gap: 12px;
+      box-shadow: 0 2px 10px rgba(16,40,28,.18);
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      border-bottom: 2px solid var(--gold);
+    }
+    .nav-brand {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -.4px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      text-decoration: none;
+      color: #fff;
+    }
+    .nav-brand::before { content: "\1F393"; font-size: 17px; }
+    .nav-sep { opacity: .3; }
+    .nav-sub { font-size: 13px; opacity: .8; }
+    .nav-back {
+      margin-left: auto;
+      background: rgba(255,255,255,.12);
+      border: 1px solid rgba(255,255,255,.25);
+      color: #fff;
+      border-radius: 8px;
+      padding: 7px 14px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background .15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .nav-back:hover { background: rgba(255,255,255,.2); }
+
+    .wrap {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 40px 20px 60px;
+    }
+
+    .page-title {
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: -.6px;
+      color: var(--g900);
+      margin-bottom: 6px;
+    }
+
+    .page-sub {
+      font-size: 13px;
+      color: var(--g500);
+      margin-bottom: 24px;
+    }
+
+    .disclaimer-box {
+      background: var(--blue-light);
+      border: 1px solid var(--blue-mid);
+      border-radius: 10px;
+      padding: 14px 18px;
+      margin-bottom: 24px;
+      font-size: 13px;
+      color: var(--blue-dark);
+      line-height: 1.6;
+    }
+
+    .notice-card {
+      background: #fff;
+      border-radius: var(--r);
+      box-shadow: var(--sh);
+      padding: 28px 32px;
+      margin-bottom: 24px;
+    }
+
+    .notice-section {
+      padding: 20px 0;
+      border-bottom: 1px solid var(--g100);
+    }
+    .notice-section:first-child { padding-top: 0; }
+    .notice-section:last-child  { border-bottom: none; padding-bottom: 0; }
+
+    .notice-section h2 {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--blue);
+      margin-bottom: 10px;
+    }
+
+    .notice-section p {
+      font-size: 14px;
+      color: var(--g700);
+      line-height: 1.65;
+    }
+
+    .notice-section p + p { margin-top: 10px; }
+
+    .back-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--blue);
+      color: #fff;
+      border-radius: 8px;
+      padding: 10px 20px;
+      font-size: 14px;
+      font-weight: 600;
+      text-decoration: none;
+      transition: background .15s;
+    }
+    .back-btn:hover { background: var(--blue-dark); }
+
+    .page-footer {
+      text-align: center;
+      padding: 24px 20px;
+      font-size: 12px;
+      color: var(--g400);
+      border-top: 1px solid var(--g200);
+      margin-top: 20px;
+      line-height: 1.8;
+    }
+    .page-footer a { color: var(--blue); text-decoration: none; }
+    .page-footer a:hover { text-decoration: underline; }
+
+    @media (max-width: 600px) {
+      .notice-card { padding: 20px; }
+      .page-title  { font-size: 22px; }
+      .nav-sub     { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<nav class="nav">
+  <a class="nav-brand" href="/">Academic&nbsp;Planner</a>
+  <span class="nav-sep">|</span>
+  <span class="nav-sub">Privacy Notice</span>
+  <a class="nav-back" href="/">&#8592; Back to Academic Planner</a>
+</nav>
+
+<div class="wrap">
+
+  <h1 class="page-title">Your Privacy</h1>
+  <p class="page-sub">RHS Academic Planner &mdash; Privacy Notice</p>
+
+  <div class="disclaimer-box">
+    RHS Academic Planner is an independent student-built academic planning tool and is not affiliated with or operated by Ridge High School or Bernards Township School District.
+  </div>
+
+  <div class="notice-card">
+
+    <div class="notice-section">
+      <h2>Academic information</h2>
+      <p>You do not need to provide your name, email address, student identification number or date of birth to generate an academic plan.</p>
+      <p>Course and grade information is processed by our application to calculate GPA, evaluate course prerequisites and generate academic recommendations. We do not maintain a permanent database of student transcripts, grades or academic plans.</p>
+    </div>
+
+    <div class="notice-section">
+      <h2>Manual entry</h2>
+      <p>When you manually enter courses and grades, your academic information is processed by our academic rules engine without being sent to an external AI provider.</p>
+    </div>
+
+    <div class="notice-section">
+      <h2>Optional PDF transcript processing</h2>
+      <p>If you choose to upload a PDF transcript, the document is transmitted to our hosting server and an external AI service provided by Anthropic to extract academic information. The external service may temporarily retain submitted information in accordance with its data retention policies.</p>
+      <p>Please remove unnecessary identifying information before uploading any transcript. Manual entry is available if you prefer not to use external AI processing.</p>
+    </div>
+
+    <div class="notice-section">
+      <h2>Usage analytics and feedback</h2>
+      <p>We use a randomly generated browser identifier and visit timestamps to understand how the application is being used. If you voluntarily submit feedback, your rating and comments may be retained to improve the application.</p>
+      <p>Please do not include personal or academic information in feedback comments.</p>
+    </div>
+
+    <div class="notice-section">
+      <h2>Hosting</h2>
+      <p>The application is hosted by Render. Hosting and security-related technical logs may be retained according to the hosting provider's policies and our configuration.</p>
+    </div>
+
+    <div class="notice-section">
+      <h2>Academic recommendations</h2>
+      <p>All recommendations are for informational planning purposes only. Students should confirm course selections and graduation requirements with their school counselor.</p>
+    </div>
+
+    <div class="notice-section">
+      <h2>Questions about privacy</h2>
+      <p>For privacy questions or requests concerning your information, please contact the application administrator using the contact details provided on this website.</p>
+    </div>
+
+  </div>
+
+  <div style="text-align:center;margin-bottom:40px;">
+    <a class="back-btn" href="/">&#8592; Back to Academic Planner</a>
+  </div>
+
+</div><!-- /wrap -->
+
+<footer class="page-footer">
+  <a href="/">Academic Planner</a>
+  &nbsp;&middot;&nbsp;
+  <a href="/privacy">Privacy Notice</a>
+  &nbsp;&middot;&nbsp;
+  <a href="mailto:admin@vlogicapp.com">Contact Us</a>
+  <br>
+  Independent student-built tool. Not affiliated with Ridge High School or Bernards Township School District.
+</footer>
+
+</body>
+</html>

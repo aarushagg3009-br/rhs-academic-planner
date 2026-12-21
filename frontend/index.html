@@ -1080,7 +1080,14 @@
     <button class="sb-link"        data-nav="transcript" onclick="navTo('transcript')"><i data-lucide="file-text"></i> Transcript</button>
     <button class="sb-link"        data-nav="graduation" onclick="navTo('graduation')"><i data-lucide="bar-chart-3"></i> Progress</button>
     <button class="sb-link"        data-nav="profile"    onclick="navTo('profile')"><i data-lucide="user"></i> Profile</button>
-    <div class="sb-foot">Independent student-built tool.<br>Review plans with your counselor.</div>
+    <div class="sb-foot">
+      Independent student-built tool.<br>Review plans with your counselor.
+      <div style="margin-top:10px;display:flex;flex-direction:column;gap:5px;">
+        <a href="/privacy" style="color:#a8c9b8;font-size:11px;text-decoration:none;" onmouseover="this.style.color='#fff'" onmouseout="this.style.color='#a8c9b8'">Privacy Notice</a>
+        <a href="mailto:admin@vlogicapp.com" style="color:#a8c9b8;font-size:11px;text-decoration:none;" onmouseover="this.style.color='#fff'" onmouseout="this.style.color='#a8c9b8'">Contact Us</a>
+        <a href="#" onclick="navToFeedback();return false;" style="color:#a8c9b8;font-size:11px;text-decoration:none;" onmouseover="this.style.color='#fff'" onmouseout="this.style.color='#a8c9b8'">Feedback</a>
+      </div>
+    </div>
   </aside>
 
   <div class="main">
@@ -1105,14 +1112,14 @@
           <button class="btn btn-primary" onclick="navTo('profile')">Create my academic plan &nbsp;&#8594;</button>
           <button class="btn btn-secondary" onclick="startSample()">Try a sample transcript</button>
         </div>
-        <div class="welcome-note" style="display:flex;gap:8px;align-items:flex-start;"><i data-lucide="info" style="width:16px;height:16px;flex-shrink:0;margin-top:1px;"></i><span><strong>Independent student project</strong> · Not an official school website. Nothing you enter is stored — it is used only in your session and discarded when you leave.</span></div>
+        <div class="welcome-note" style="display:flex;gap:8px;align-items:flex-start;"><i data-lucide="info" style="width:16px;height:16px;flex-shrink:0;margin-top:1px;"></i><span><strong>Independent student project</strong> · Not an official school website. <strong>Your privacy matters.</strong> No account or student identification required. We do not maintain a permanent database of your academic records. <a href="/privacy" style="color:inherit;font-weight:600;">Privacy Notice</a></span></div>
       </div>
     </section>
 
   <div class="wrap" style="display:none;">
 
     <div style="background:var(--blue-light);border:1px solid var(--blue-mid);border-radius:var(--r);padding:10px 14px;margin-bottom:16px;font-size:12px;color:var(--blue-dark);line-height:1.5;">
-    &#128274;&nbsp;<strong>Your privacy is protected.</strong> No personal information, transcripts, grades, or subject data is stored. Everything you enter is used only within your session to generate course recommendations and is discarded when you leave.
+    &#128274;&nbsp;<strong>Your privacy matters.</strong> Your academic information is processed to generate your personalized academic plan. No student identification is required. <a href="/privacy" style="color:inherit;font-weight:600;">Privacy Notice</a>
   </div>
 
   <!-- ── Step 1: Profile ── -->
@@ -1195,7 +1202,11 @@
     </div>
     <div class="card-body">
 
-      <p style="font-size:12px;color:var(--g400);margin-bottom:14px;">&#128274; Your transcript data is used only to check prerequisites and is never stored.</p>
+      <div style="background:var(--blue-light);border:1px solid var(--blue-mid);border-radius:8px;padding:12px 14px;margin-bottom:16px;font-size:13px;color:var(--blue-dark);line-height:1.6;">
+        <strong>Optional AI-powered transcript extraction</strong><br>
+        Please remove unnecessary personal information before uploading your transcript. Uploaded PDFs are processed by an external AI provider. You can also enter your courses manually without external AI processing.
+        <span style="display:inline-block;margin-top:6px;"><a href="/privacy" style="color:inherit;font-weight:600;">Privacy Notice</a></span>
+      </div>
 
       <!-- Tab toggle -->
       <!-- Upload panel -->
@@ -1346,6 +1357,7 @@
       <div class="card-body">
         <p style="font-size:14px;color:var(--g500);margin-bottom:14px;">How helpful was this course plan?</p>
         <div id="star-row" style="display:flex;gap:4px;margin-bottom:16px;"></div>
+        <p style="font-size:12px;color:var(--g500);margin-bottom:12px;">Please do not include personal or academic information in feedback comments.</p>
         <div class="fgroup" style="margin-bottom:14px;">
           <label for="feedback-comment">Comments <span style="font-weight:400;color:var(--g400)">(optional)</span></label>
           <textarea id="feedback-comment" placeholder="Any suggestions or feedback?"
@@ -1357,6 +1369,15 @@
         <div id="feedback-msg" style="margin-top:10px;"></div>
       </div>
     </div>
+  </div>
+
+  <div style="margin-top:28px;padding-top:16px;border-top:1px solid var(--g200);text-align:center;font-size:12px;color:var(--g400);line-height:1.8;">
+    Independent student-built tool. Not affiliated with Ridge High School.<br>
+    <a href="/privacy" style="color:var(--blue);text-decoration:none;">Privacy Notice</a>
+    &nbsp;&middot;&nbsp;
+    <a href="mailto:admin@vlogicapp.com" style="color:var(--blue);text-decoration:none;">Contact Us</a>
+    &nbsp;&middot;&nbsp;
+    <a href="#" onclick="navToFeedback();return false;" style="color:var(--blue);text-decoration:none;">Feedback</a>
   </div>
 
 </div><!-- /wrap -->
@@ -1454,6 +1475,16 @@
       anchor.scrollIntoView({ behavior:'smooth', block:'start' });
     } else {
       window.scrollTo(0, 0);
+    }
+  }
+
+  function navToFeedback() {
+    document.getElementById('view-welcome').classList.remove('active');
+    document.querySelector('.wrap').style.display = '';
+    setActiveNav('plan');
+    const fb = document.getElementById('feedback-section');
+    if (fb && fb.style.display !== 'none') {
+      setTimeout(() => fb.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
     }
   }
 
