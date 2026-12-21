@@ -1319,6 +1319,8 @@
           <button class="pathway-btn"        id="pw-accelerated" onclick="switchPathway('accelerated')">AP / Accelerated</button>
         </div>
         <div id="math-support-box" style="display:none;"></div>
+        <!-- Dashboard summary sits above both views so it's always visible -->
+        <div id="transcript-summary" style="display:none;"></div>
         <div class="plan-view-toggle" id="plan-view-toggle">
           <button id="pv-roadmap" class="active" onclick="setPlanView('roadmap')">Four-year roadmap</button>
           <button id="pv-year"                   onclick="setPlanView('year')">Year detail</button>
@@ -1327,7 +1329,6 @@
         <div class="mobile-grade-tabs" id="mobile-grade-tabs"></div>
         <div id="four-year-roadmap"></div>
         <div id="year-detail-view" style="display:none;">
-          <div id="transcript-summary" style="display:none;"></div>
           <div class="tabs" id="year-tabs"></div>
           <div id="plan-body"></div>
         </div>
@@ -1846,7 +1847,19 @@
   // Single source of truth; the review UI renders from and writes to it.
   let txState = [];        // [{ _id, course_code, name, grade, grade_level, status, exam_status, credits, unresolved }]
   let _txId = 0;
-  const YEAR_RANGES = { 8:'Middle School', 9:'2024–2025', 10:'2025–2026', 11:'2026–2027', 12:'2027–2028' };
+  // Academic year labels derived from the planning-year dropdown — updated each render.
+  function getYearRanges() {
+    const sy = parseInt(document.getElementById('school-year')?.value) || new Date().getFullYear();
+    const sg = parseInt(document.getElementById('student-grade')?.value) || 9;
+    const r = { 8:'Middle School' };
+    for (let g = 9; g <= 12; g++) {
+      const yr = sy + (g - sg);
+      r[g] = `${yr}–${String(yr + 1).slice(2)}`;
+    }
+    return r;
+  }
+  // Keep YEAR_RANGES as a live accessor for existing callers
+  const YEAR_RANGES = new Proxy({}, { get(_, k) { return getYearRanges()[k]; } });
   const EXAM_OPTS = [['none','N/A'], ['taken','Taken'], ['not_taken','Not taken'], ['pending','Pending']];
 
   function esc(s) {
@@ -2470,7 +2483,7 @@
     activeYear = years[0];
     const sg = parseInt(document.getElementById('student-grade').value) || 9;
     const syStart = parseInt(document.getElementById('school-year')?.value) || new Date().getFullYear();
-    const gradYear = syStart + (12 - sg);
+    const gradYear = syStart + (13 - sg);
     const pathwayLabels = { balanced:'Balanced', honors:'Honors Track', accelerated:'AP / Accelerated' };
     const pathwayLabel  = pathwayLabels[activePathway] || 'Balanced';
 
@@ -2674,18 +2687,33 @@
     const pctP    = Math.min(100 - parseFloat(pctE), pending / total * 100).toFixed(1);
 
     const cats = gradCheck.filter(r => r.requirement !== 'Total Credits');
+    const hasInProgress = !!(window._ta?.has_in_progress_courses);
 
-    const statusLabel = (s) => {
-      if (s === 'met')      return { txt:'Completed',   cls:'met' };
-      if (s === 'partial')  return { txt:'In progress', cls:'partial' };
-      return                       { txt:'Action required', cls:'not_met' };
+    // Map backend status + earned credits to a human label that distinguishes
+    // actually completed requirements from plan-only projections.
+    const statusLabel = (r) => {
+      const earnedCr = typeof r.earned === 'number' ? r.earned : 0;
+      const reqCr    = typeof r.required === 'number' ? r.required : 0;
+      if (r.status === 'met') {
+        // Truly earned if the student has actually accumulated the credits.
+        // Backend may mark 'met' using projected plan credits when earned < required.
+        if (earnedCr >= reqCr && reqCr > 0) return { txt:'Completed',  cls:'met' };
+        if (earnedCr > 0)                   return { txt:'On track',   cls:'partial' };
+        return                                     { txt:'On track',   cls:'partial' };
+      }
+      if (r.status === 'partial') {
+        if (earnedCr > 0 && hasInProgress) return { txt:'In progress',   cls:'partial' };
+        if (earnedCr > 0)                  return { txt:'In progress',   cls:'partial' };
+        return                                    { txt:'Action required', cls:'not_met' };
+      }
+      return { txt:'Action required', cls:'not_met' };
     };
 
     const reqCards = cats.map(r => {
       const req  = r.required || 1;
       const shown = (typeof r.earned === 'number' && r.earned % 1 === 0) ? r.earned : (r.earned ?? 0);
       const pctEarned  = Math.min(100, (shown / req) * 100).toFixed(1);
-      const sl   = statusLabel(r.status);
+      const sl   = statusLabel(r);
       return `
         <div class="greq-card">
           <div class="greq-top">
@@ -2776,7 +2804,6 @@
     const interim = (c.warnings||[]).find(w=>/in-progress|provisional/i.test(w));
     const concurrent = (c.corequisites||[]).join('; ') || (c.warnings||[]).find(w=>/concurrent/i.test(w)) || '';
 
-    document.getElementById('cm-title').textContent = c.name;
     // ── Premium v2 banner ──
     const bannerClass = isCatalogCourse ? 'catalog' : (!c.eligible ? (isReviewRequired ? 'review' : 'ineligible') : (c.conditional ? 'conditional' : 'eligible'));
     const bannerIcons = { eligible:'✓', conditional:'⏱', catalog:'📋', ineligible:'✕', review:'?' };

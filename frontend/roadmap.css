@@ -41,11 +41,15 @@
 .rhs-roadmap .rr-conditional{background:#FFF2D9;border:1px solid #fde68a;color:#92400e}
 .rhs-roadmap .rr-danger{background:#FDEBEC;color:#9b1c1c}
 
-/* table */
-.rhs-roadmap .rr-scroll{overflow-x:auto}
-.rhs-roadmap .rr-table{border-collapse:separate;border-spacing:0;table-layout:fixed;width:100%;min-width:960px;margin:0}
+/* table — no hard min-width on wide screens; subject column is narrow and fixed */
+.rhs-roadmap .rr-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.rhs-roadmap .rr-table{border-collapse:separate;border-spacing:0;table-layout:fixed;width:100%;margin:0}
 .rhs-roadmap .rr-table.rr-single{min-width:0}
-.rhs-roadmap .rr-subject{width:120px}
+.rhs-roadmap .rr-subject{width:106px}
+/* On screens narrower than the natural table width, allow horizontal scroll */
+@media(max-width:1279px){
+  .rhs-roadmap .rr-table:not(.rr-single){min-width:720px}
+}
 .rhs-roadmap th,.rhs-roadmap td{border:0;border-right:1px solid #e7ece8;border-bottom:1px solid #e7ece8;text-align:left}
 .rhs-roadmap th:last-child,.rhs-roadmap td:last-child{border-right:0}
 .rhs-roadmap thead th{background:#f7f9f8;padding:10px 12px;font-size:13.5px;font-weight:700}
