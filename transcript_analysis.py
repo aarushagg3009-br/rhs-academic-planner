@@ -163,7 +163,10 @@ def rhs_gpa(courses: list[dict], include_in_progress: bool = False) -> dict:
       weighted_quality_points
       unweighted_quality_points
     """
-    denom = 0.0
+    # Separate denominators: unweighted includes all GPA-eligible courses;
+    # weighted excludes any course whose CP/AP level is unresolved.
+    u_denom = 0.0   # unweighted denominator (all eligible courses)
+    w_denom = 0.0   # weighted denominator (only courses with resolved levels)
     w_qp = 0.0
     u_qp = 0.0
     has_unresolved_level = False
@@ -172,41 +175,43 @@ def rhs_gpa(courses: list[dict], include_in_progress: bool = False) -> dict:
             continue
         if is_in_progress(c) and not include_in_progress:
             continue  # exclude in-progress from the official estimate
-        # Course with explicitly unresolved CP/AP level cannot be safely weighted.
-        # Exclude it and flag the GPA as incomplete rather than silently assuming CP.
-        if c.get("level_unresolved"):
-            has_unresolved_level = True
-            continue
         grade = str(c.get("grade", "")).strip().upper()
         if grade not in _CP_POINTS:
             continue  # unrecognised grade — skip (validated elsewhere)
         cr = float(c.get("credits") or 0)
         if cr <= 0:
             continue
+        unweighted_pts = 0.0 if grade in _FAILING else _CP_POINTS[grade]
+        # Unweighted GPA uses CP table for every course — level doesn't matter.
+        u_denom += cr
+        u_qp += unweighted_pts * cr
+        # Weighted GPA requires a resolved level.  Courses with an unresolved
+        # CP/AP classification are excluded from weighted accumulation and flag
+        # gpa_incomplete so the caller knows the weighted figure is unavailable.
+        if c.get("level_unresolved"):
+            has_unresolved_level = True
+            continue
         level = course_level(c)
         table = _LEVEL_TABLE.get(level, _CP_POINTS)
         weighted_pts = 0.0 if grade in _FAILING else table[grade]
-        unweighted_pts = 0.0 if grade in _FAILING else _CP_POINTS[grade]
-        denom += cr
+        w_denom += cr
         w_qp += weighted_pts * cr
-        u_qp += unweighted_pts * cr
 
-    if denom == 0:
+    if u_denom == 0:
         return {
             "weighted": None, "unweighted": None, "denominator": 0.0,
             "weighted_quality_points": 0.0, "unweighted_quality_points": 0.0,
             "gpa_incomplete": has_unresolved_level,
         }
     result = {
-        "weighted": round(w_qp / denom, 3),
-        "unweighted": round(u_qp / denom, 3),
-        "denominator": round(denom, 2),
+        # Weighted GPA is null when any course level is unresolved.
+        "weighted": None if has_unresolved_level else (round(w_qp / w_denom, 3) if w_denom else None),
+        "unweighted": round(u_qp / u_denom, 3),
+        "denominator": round(u_denom, 2),
         "weighted_quality_points": round(w_qp, 2),
         "unweighted_quality_points": round(u_qp, 2),
         "gpa_incomplete": has_unresolved_level,
     }
-    if has_unresolved_level:
-        result["weighted"] = None  # cannot certify weighted GPA with unresolved course levels
     return result
 
 

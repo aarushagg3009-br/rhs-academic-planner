@@ -14,7 +14,7 @@
   ];
   const STATUS={completed:'Completed',in_progress:'In progress',planned:'Planned',projected:'Projected',unknown:'Needs review'};
   const LEVEL={CP:'cp',Honors:'honors',AP:'ap',Other:'other'};
-  const ELIGIBILITY={eligible:'Eligible',conditional:'Conditional',ineligible:'Not eligible',unknown:'Needs review'};
+  const ELIGIBILITY={eligible:'Eligible',conditional:'Conditional',ineligible:'Not eligible',unknown:'Needs review',catalog:'Catalog course'};
   const esc=(x)=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const display=x=>x===undefined||x===null||x===''?'—':String(x);
   const number=x=>typeof x==='number'&&Number.isFinite(x)?x:null;
@@ -66,7 +66,8 @@
     const a=[];
     a.push(badge(c.level,LEVEL[c.level]));
     if(c.code)a.push('<span class="rr-code">'+esc(c.code)+'</span>');
-    if(c.eligibility==='conditional')a.push(badge('Conditional','conditional'));
+    if(c.eligibility==='catalog')a.push(badge('Catalog — confirm','conditional'));
+    else if(c.eligibility==='conditional')a.push(badge('Conditional','conditional'));
     else if(c.eligibility==='ineligible')a.push(badge('Not eligible','danger'));
     else if(c.eligibility==='unknown'&&['planned','projected'].includes(c.status))a.push(badge('Review','conditional'));
     if(c.term)a.push('<span class="rr-code">'+esc(c.term)+'</span>');

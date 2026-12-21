@@ -1865,7 +1865,8 @@
           name: sel.name || sel.course_code, code: sel.course_code || '',
           level: _roadmapLevel(sel.level),
           status: g === startPlan ? 'planned' : 'projected',
-          eligibility: sel.conditional ? 'conditional' : 'eligible',
+          eligibility: (sel.warnings||[]).some(w=>/manually selected/i.test(w))
+            ? 'catalog' : (sel.conditional ? 'conditional' : 'eligible'),
           actualGrade: '', gradeKind: '',
           targetGrade: sel.suggested_grade || '',
           credits: _num(sel.credits) ?? 5,
@@ -2180,7 +2181,9 @@
       // The backend pins any locked choice to the front, so courses[0] is selected.
       const sel = courses[0];
       const hasAlts = courses.length > 1;
-      const badges = `${levelBadge(sel.level)}${sel.conditional?'<span class="badge-conditional">&#9203; Conditional</span>':''}${(sel.suggested_grade?`<span class="badge-target">&#127919; ${sel.suggested_grade} needed</span>`:'')}`;
+      const selIsCatalog = (sel.warnings || []).some(w => /manually selected/i.test(w));
+      const catalogBadge = selIsCatalog ? '<span class="badge-conditional" style="background:#e0f2fe;color:#0369a1;border-color:#7dd3fc;">Catalog — confirm</span>' : '';
+      const badges = `${levelBadge(sel.level)}${selIsCatalog ? catalogBadge : (sel.conditional?'<span class="badge-conditional">&#9203; Conditional</span>':'')}${(sel.suggested_grade?`<span class="badge-target">&#127919; ${sel.suggested_grade} needed</span>`:'')}`;
       return `
         <div class="plan-row">
           <div class="plan-main">
@@ -2381,12 +2384,16 @@
       return;
     }
     el.innerHTML = hits.map(c => `
-      <div class="md-alt" style="cursor:pointer;" onclick="selectCatalogCourse(${JSON.stringify(c.course_code)})">
+      <div class="md-alt catalog-hit" style="cursor:pointer;" data-code="${esc(c.course_code)}">
         <div style="flex:1;">
           <div class="an">${esc(c.name)} ${levelBadge(c.level)}</div>
           <div class="ar">${esc(c.course_code)} · ${c.credits || 5} cr · Confirm eligibility with counselor</div>
         </div>
       </div>`).join('');
+    // Attach click handlers via delegation — avoids inline JS and quote conflicts
+    el.querySelectorAll('.catalog-hit').forEach(div => {
+      div.addEventListener('click', () => selectCatalogCourse(div.dataset.code));
+    });
   }
 
   async function selectCatalogCourse(courseCode) {
