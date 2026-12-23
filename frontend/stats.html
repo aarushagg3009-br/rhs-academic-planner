@@ -3,186 +3,176 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>RHS Planner — Stats</title>
+  <title>Admin Dashboard — RHS Academic Planner</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
     :root {
-      --blue:       #2563eb;
-      --blue-dark:  #1d4ed8;
-      --blue-light: #dbeafe;
-      --blue-mid:   #93c5fd;
-      --green:      #059669;
-      --green-light:#d1fae5;
-      --amber:      #f59e0b;
-      --red:        #dc2626;
-      --red-light:  #fee2e2;
-      --g50:  #f9fafb;
-      --g100: #f3f4f6;
-      --g200: #e5e7eb;
-      --g300: #d1d5db;
-      --g400: #9ca3af;
-      --g500: #6b7280;
-      --g700: #374151;
-      --g900: #111827;
-      --r: 8px;
-      --sh: 0 1px 3px rgba(0,0,0,.1), 0 1px 2px rgba(0,0,0,.06);
+      --blue: #104F40; --blue-dark: #0d3d31; --blue-light: #E7F3ED; --blue-mid: #24765A;
+      --green: #15803d; --green-light: #dcfce7;
+      --amber: #d97706; --amber-light: #FFF2D9;
+      --red: #dc2626; --red-light: #FDEBEC;
+      --gold: #D4AF37;
+      --g50: #F7F8FA; --g100: #f1f5f4; --g200: #E2E8F0; --g300: #cbd5e1;
+      --g400: #94a3b8; --g500: #64748B; --g700: #334155; --g900: #182921;
+      --r: 12px;
+      --sh: 0 1px 3px rgba(0,0,0,.06), 0 2px 8px rgba(0,0,0,.04);
+      --sh-md: 0 4px 16px rgba(0,0,0,.08), 0 1px 3px rgba(0,0,0,.05);
     }
+    body { font-family: 'Inter', -apple-system, sans-serif; background: var(--g50); color: var(--g900); line-height: 1.5; min-height: 100vh; }
 
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      background: var(--g50);
-      color: var(--g900);
-      line-height: 1.5;
-      min-height: 100vh;
-    }
+    /* Nav */
+    .nav { background: linear-gradient(135deg,#16412d,#1b5e3f); color:#fff; height:60px; display:flex; align-items:center; padding:0 24px; gap:12px; box-shadow:0 2px 10px rgba(16,40,28,.18); position:sticky; top:0; z-index:50; border-bottom:2px solid var(--gold); }
+    .nav-logo { font-size:18px; font-weight:700; letter-spacing:-.4px; display:flex; align-items:center; gap:8px; }
+    .nav-logo::before { content:"\1F393"; font-size:17px; }
+    .nav-sep  { opacity:.3; }
+    .nav-sub  { font-size:13px; opacity:.8; }
+    .nav-logout { margin-left:auto; background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.25); color:#fff; border-radius:8px; padding:6px 14px; font-size:13px; font-weight:500; cursor:pointer; transition:background .15s; }
+    .nav-logout:hover { background:rgba(255,255,255,.2); }
 
-    .nav {
-      background: var(--blue);
-      color: #fff;
-      height: 58px;
-      display: flex;
-      align-items: center;
-      padding: 0 24px;
-      gap: 14px;
-      box-shadow: var(--sh);
-      position: sticky;
-      top: 0;
-      z-index: 50;
-    }
-    .nav-logo { font-size: 18px; font-weight: 700; letter-spacing: -.4px; }
-    .nav-sep  { opacity: .35; }
-    .nav-sub  { font-size: 13px; opacity: .75; }
+    /* Layout */
+    .wrap { max-width:1100px; margin:0 auto; padding:28px 20px 60px; }
 
-    .wrap { max-width: 860px; margin: 0 auto; padding: 32px 20px 60px; }
+    /* Cards */
+    .card { background:#fff; border-radius:var(--r); box-shadow:var(--sh); margin-bottom:20px; overflow:hidden; }
+    .card-head { padding:16px 22px 12px; border-bottom:1px solid var(--g100); font-size:15px; font-weight:600; display:flex; align-items:center; gap:12px; }
+    .card-head .card-title { flex:1; }
+    .card-body { padding:22px; }
 
-    .card {
-      background: #fff;
-      border-radius: var(--r);
-      box-shadow: var(--sh);
-      margin-bottom: 22px;
-      overflow: hidden;
-    }
-    .card-head {
-      padding: 16px 22px;
-      border-bottom: 1px solid var(--g100);
-      font-size: 15px;
-      font-weight: 600;
-    }
-    .card-body { padding: 22px; }
+    /* Status banner */
+    .status-bar { display:flex; align-items:center; gap:10px; padding:10px 16px; border-radius:8px; font-size:13px; margin-bottom:18px; }
+    .status-bar.ok  { background:var(--green-light); color:#166534; border:1px solid #bbf7d0; }
+    .status-bar.warn { background:var(--amber-light); color:#92400e; border:1px solid #fde68a; }
+    .status-bar.err  { background:var(--red-light); color:#991b1b; border:1px solid #fecaca; }
 
-    /* ── Stat tiles ── */
-    .stat-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-      gap: 16px;
-      margin-bottom: 24px;
-    }
-    .stat-tile {
-      background: #fff;
-      border: 1px solid var(--g200);
-      border-radius: var(--r);
-      padding: 20px;
-      text-align: center;
-    }
-    .stat-value { font-size: 36px; font-weight: 700; color: var(--blue); line-height: 1; }
-    .stat-label { font-size: 12px; font-weight: 500; color: var(--g500); margin-top: 6px; text-transform: uppercase; letter-spacing: .05em; }
+    /* KPI tiles */
+    .kpi-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:14px; margin-bottom:22px; }
+    .kpi-tile { background:#fff; border:1px solid var(--g200); border-radius:var(--r); padding:16px 18px; }
+    .kpi-val  { font-size:30px; font-weight:700; color:var(--blue); line-height:1.1; }
+    .kpi-label { font-size:11px; font-weight:500; color:var(--g500); margin-top:4px; text-transform:uppercase; letter-spacing:.05em; }
+    .kpi-sub  { font-size:11px; color:var(--g400); margin-top:3px; }
+    .na { color:var(--g400); font-style:italic; }
 
-    /* ── Stars ── */
-    .stars { color: var(--amber); letter-spacing: 1px; font-size: 15px; }
-    .stars-grey { color: var(--g200); }
+    /* Date range */
+    .range-row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:20px; }
+    .range-btn { padding:6px 14px; border:1.5px solid var(--g200); border-radius:6px; background:#fff; font-size:13px; color:var(--g700); cursor:pointer; transition:all .15s; }
+    .range-btn:hover, .range-btn.active { border-color:var(--blue); background:var(--blue-light); color:var(--blue-dark); font-weight:500; }
+    .range-input { padding:6px 10px; border:1.5px solid var(--g200); border-radius:6px; font-size:13px; color:var(--g700); background:#fff; }
+    .range-input:focus { outline:none; border-color:var(--blue); }
 
-    /* ── Feedback list ── */
-    .fb-row {
-      padding: 14px 0;
-      border-bottom: 1px solid var(--g100);
-      display: flex;
-      flex-direction: column;
-      gap: 5px;
-    }
-    .fb-row:last-child { border-bottom: none; }
-    .fb-meta { display: flex; align-items: center; gap: 10px; }
-    .fb-time { font-size: 11px; color: var(--g400); }
-    .fb-comment { font-size: 13px; color: var(--g700); }
-    .fb-empty { font-size: 13px; color: var(--g400); font-style: italic; padding: 14px 0; }
+    /* SVG chart */
+    .chart-wrap { width:100%; overflow:hidden; }
+    .chart-wrap svg { width:100%; height:220px; display:block; }
 
-    /* ── Login overlay ── */
-    #login-overlay {
-      position: fixed; inset: 0;
-      background: var(--g50);
-      z-index: 100;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .login-card {
-      background: #fff;
-      border-radius: var(--r);
-      box-shadow: var(--sh);
-      max-width: 400px;
-      width: 100%;
-      margin: 0 20px;
-      overflow: hidden;
-    }
+    /* Funnel */
+    .funnel { display:flex; flex-direction:column; gap:8px; }
+    .funnel-row { display:flex; align-items:center; gap:12px; }
+    .funnel-label { font-size:12px; font-weight:500; color:var(--g700); width:160px; flex-shrink:0; }
+    .funnel-bar-wrap { flex:1; background:var(--g100); border-radius:4px; height:22px; overflow:hidden; position:relative; }
+    .funnel-bar { background:var(--blue); height:22px; border-radius:4px; transition:width .4s ease; min-width:2px; }
+    .funnel-count { font-size:12px; font-weight:600; color:var(--g900); width:48px; text-align:right; flex-shrink:0; }
+    .funnel-pct { font-size:11px; color:var(--g400); width:40px; flex-shrink:0; }
 
-    input[type="password"] {
-      padding: 8px 10px;
-      border: 1px solid var(--g300);
-      border-radius: 6px;
-      font-size: 14px;
-      color: var(--g900);
-      background: #fff;
-      width: 100%;
-      transition: border-color .15s, box-shadow .15s;
-    }
-    input:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px var(--blue-light); }
+    /* Table */
+    .tbl { width:100%; border-collapse:collapse; font-size:13px; }
+    .tbl th { text-align:left; padding:9px 12px; font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.04em; color:var(--g500); background:var(--g50); border-bottom:1px solid var(--g200); }
+    .tbl td { padding:10px 12px; border-bottom:1px solid var(--g100); vertical-align:top; }
+    .tbl tr:last-child td { border-bottom:none; }
+    .tbl tr:hover td { background:var(--g50); }
 
-    label { font-size: 13px; font-weight: 500; color: var(--g700); display: block; margin-bottom: 5px; }
+    /* Badges */
+    .badge { display:inline-block; padding:2px 8px; border-radius:20px; font-size:11px; font-weight:600; }
+    .badge-new       { background:#e0f2fe; color:#0369a1; }
+    .badge-inprogress { background:var(--amber-light); color:#92400e; }
+    .badge-resolved  { background:var(--green-light); color:#166534; }
+    .badge-issue     { background:var(--red-light); color:#991b1b; }
+    .badge-rating    { background:var(--blue-light); color:var(--blue-dark); }
 
-    .btn {
-      padding: 9px 18px;
-      border-radius: 6px;
-      font-size: 14px; font-weight: 500;
-      cursor: pointer;
-      border: none;
-      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-      transition: all .15s;
-      width: 100%;
-    }
-    .btn-primary { background: var(--blue); color: #fff; margin-top: 14px; }
-    .btn-primary:hover { background: var(--blue-dark); }
+    /* Stars */
+    .stars { color:var(--amber); letter-spacing:1px; }
+    .stars-grey { color:var(--g200); }
 
-    .alert-err { background: var(--red-light); color: #991b1b; border: 1px solid #fecaca; border-radius: 6px; padding: 10px 12px; font-size: 13px; margin-top: 10px; }
+    /* Rating distribution bar */
+    .rating-row { display:flex; align-items:center; gap:10px; margin-bottom:6px; }
+    .rating-bar-wrap { flex:1; background:var(--g100); border-radius:3px; height:14px; overflow:hidden; }
+    .rating-bar { background:var(--amber); height:14px; transition:width .4s; }
+    .rating-cnt { font-size:12px; color:var(--g500); width:24px; text-align:right; }
 
-    .spin {
-      width: 32px; height: 32px;
-      border: 3px solid var(--g200);
-      border-top-color: var(--blue);
-      border-radius: 50%;
-      animation: spin .65s linear infinite;
-      margin: 40px auto;
-    }
-    @keyframes spin { to { transform: rotate(360deg); } }
+    /* Pagination */
+    .pagination { display:flex; align-items:center; gap:6px; margin-top:14px; justify-content:flex-end; }
+    .page-btn { padding:5px 12px; border:1.5px solid var(--g200); border-radius:6px; background:#fff; font-size:12px; color:var(--g700); cursor:pointer; }
+    .page-btn:hover { border-color:var(--blue); }
+    .page-btn.active { background:var(--blue); color:#fff; border-color:var(--blue); }
+    .page-btn:disabled { opacity:.4; cursor:default; }
 
-    .refresh-btn {
-      font-size: 13px; color: var(--blue); background: none; border: none;
-      cursor: pointer; padding: 0; text-decoration: underline;
-    }
+    /* Login overlay */
+    #login-overlay { position:fixed; inset:0; background:var(--g50); z-index:100; display:flex; align-items:center; justify-content:center; }
+    .login-card { background:#fff; border-radius:var(--r); box-shadow:var(--sh-md); max-width:400px; width:100%; margin:0 20px; overflow:hidden; }
+    .login-card-head { padding:20px 24px 16px; border-bottom:1px solid var(--g100); font-size:17px; font-weight:700; color:var(--g900); }
+    .login-card-body { padding:24px; }
+    input[type="password"] { padding:9px 11px; border:1.5px solid var(--g300); border-radius:6px; font-size:14px; color:var(--g900); background:#fff; width:100%; transition:border-color .15s,box-shadow .15s; }
+    input[type="password"]:focus { outline:none; border-color:var(--blue); box-shadow:0 0 0 3px var(--blue-light); }
+    input[type="date"] { padding:7px 10px; border:1.5px solid var(--g200); border-radius:6px; font-size:13px; color:var(--g700); background:#fff; }
+    label { font-size:13px; font-weight:500; color:var(--g700); display:block; margin-bottom:5px; }
+    .btn { padding:9px 18px; border-radius:6px; font-size:14px; font-weight:500; cursor:pointer; border:none; display:inline-flex; align-items:center; justify-content:center; gap:6px; transition:all .15s; }
+    .btn-primary { background:var(--blue); color:#fff; }
+    .btn-primary:hover { background:var(--blue-dark); }
+    .btn-secondary { background:var(--g100); color:var(--g700); border:1.5px solid var(--g200); }
+    .btn-secondary:hover { background:var(--g200); }
+    .btn-sm { padding:7px 14px; font-size:13px; }
+    .btn-danger { background:var(--red-light); color:var(--red); border:none; }
+    .btn-danger:hover { background:#fecaca; }
+    .btn-full { width:100%; margin-top:12px; }
+    .alert-err { background:var(--red-light); color:#991b1b; border:1px solid #fecaca; border-radius:6px; padding:10px 12px; font-size:13px; margin-top:10px; }
+    .spin { width:28px; height:28px; border:3px solid var(--g200); border-top-color:var(--blue); border-radius:50%; animation:spin .65s linear infinite; margin:40px auto; }
+    .spin-sm { width:16px; height:16px; border-width:2px; margin:0; display:inline-block; }
+    @keyframes spin { to { transform:rotate(360deg); } }
+
+    /* Campaign link generator */
+    .campaign-link-row { display:flex; gap:8px; align-items:flex-end; flex-wrap:wrap; }
+    .campaign-link-out { font-family:monospace; font-size:12px; padding:8px 10px; background:var(--g100); border:1px solid var(--g200); border-radius:6px; word-break:break-all; min-height:40px; flex:1; color:var(--g700); }
+    .copy-btn { padding:7px 14px; font-size:12px; }
+
+    /* Disclaimer */
+    .disclaimer { font-size:12px; color:var(--g400); margin-top:8px; line-height:1.6; }
+    .qa-banner { background:#fef3c7; border:1px solid #fde68a; border-radius:8px; padding:10px 14px; font-size:13px; color:#92400e; margin-bottom:16px; font-weight:500; }
+
+    /* Sections */
+    .section-title { font-size:16px; font-weight:700; color:var(--g900); margin-bottom:14px; }
+    .two-col { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+    @media (max-width:700px) { .two-col { grid-template-columns:1fr; } .kpi-grid { grid-template-columns:repeat(2,1fr); } }
+
+    /* Feedback inbox */
+    .fb-row { padding:14px 0; border-bottom:1px solid var(--g100); }
+    .fb-row:last-child { border-bottom:none; }
+    .fb-meta { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:5px; }
+    .fb-time { font-size:11px; color:var(--g400); }
+    .fb-comment { font-size:13px; color:var(--g700); background:var(--g50); border-radius:6px; padding:8px 12px; margin-top:6px; word-break:break-word; }
+    .fb-actions { margin-top:8px; display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+    .fb-status-sel { font-size:12px; padding:4px 8px; border:1.5px solid var(--g200); border-radius:5px; background:#fff; color:var(--g700); cursor:pointer; }
+
+    /* Tooltip */
+    [title] { cursor:help; }
+
+    /* Print */
+    @media print { .nav, #login-overlay, .range-row, .btn, .pagination { display:none; } .card { box-shadow:none; border:1px solid var(--g200); } }
   </style>
 </head>
 <body>
 
-<!-- ── Login overlay ── -->
+<!-- Login overlay -->
 <div id="login-overlay">
   <div class="login-card">
-    <div class="card-head">Stats Dashboard</div>
-    <div class="card-body">
-      <p style="font-size:14px;color:var(--g500);margin-bottom:16px;">Enter the access code to view usage stats.</p>
+    <div class="login-card-head">Admin Dashboard</div>
+    <div class="login-card-body">
+      <p style="font-size:14px;color:var(--g500);margin-bottom:16px;">Enter the access code to view the analytics dashboard.</p>
       <label for="key-input">Access Code</label>
       <input type="password" id="key-input" placeholder="Access code"
              onkeydown="if(event.key==='Enter')doLogin()" autocomplete="current-password">
       <div id="login-err"></div>
-      <button class="btn btn-primary" onclick="doLogin()">View Stats</button>
+      <button class="btn btn-primary btn-full" onclick="doLogin()">View Dashboard</button>
     </div>
   </div>
 </div>
@@ -190,126 +180,645 @@
 <nav class="nav">
   <span class="nav-logo">Academic Planner</span>
   <span class="nav-sep">|</span>
-  <span class="nav-sub">Usage Stats</span>
+  <span class="nav-sub">Admin Dashboard</span>
+  <button class="nav-logout" onclick="doLogout()">Log out</button>
 </nav>
 
 <div class="wrap">
-
   <div id="loading" style="display:none;"><div class="spin"></div></div>
-  <div id="main-content" style="display:none;">
-
-    <!-- Stat tiles -->
-    <div class="stat-grid">
-      <div class="stat-tile">
-        <div class="stat-value" id="total-users">—</div>
-        <div class="stat-label">Unique Users</div>
-      </div>
-      <div class="stat-tile">
-        <div class="stat-value" id="avg-rating" style="font-size:28px;">—</div>
-        <div class="stat-label">Avg Rating</div>
-      </div>
-      <div class="stat-tile">
-        <div class="stat-value" id="total-feedback">—</div>
-        <div class="stat-label">Feedback Submissions</div>
-      </div>
-    </div>
-
-    <!-- Recent feedback -->
-    <div class="card">
-      <div class="card-head" style="display:flex;align-items:center;justify-content:space-between;">
-        <span>Recent Feedback</span>
-        <button class="refresh-btn" onclick="loadStats()">&#8635; Refresh</button>
-      </div>
-      <div class="card-body">
-        <div id="feedback-list"></div>
-      </div>
-    </div>
-
-  </div>
+  <div id="dash" style="display:none;"></div>
 </div>
 
 <script>
-  const API = '';
-  let apiKey = sessionStorage.getItem('rhs_stats_key') || '';
+const API = '';
+// Admin key stored in sessionStorage only — clears on tab/window close (SEC-02)
+let _apiKey = sessionStorage.getItem('rhs_admin_key') || '';
+let _currentPage = 1;
+let _fbFilters = {};
+let _lastData = null;
 
-  if (apiKey) { document.getElementById('login-overlay').style.display = 'none'; loadStats(); }
+function doLogin() {
+  const k = document.getElementById('key-input').value.trim();
+  if (!k) return;
+  _apiKey = k;
+  document.getElementById('login-overlay').style.display = 'none';
+  loadDashboard();
+}
 
-  function doLogin() {
-    const key = document.getElementById('key-input').value.trim();
-    if (!key) return;
-    apiKey = key;
-    sessionStorage.setItem('rhs_stats_key', key);
-    document.getElementById('login-overlay').style.display = 'none';
-    loadStats();
+function doLogout() {
+  _apiKey = '';
+  sessionStorage.removeItem('rhs_admin_key');
+  document.getElementById('login-overlay').style.display = 'flex';
+  document.getElementById('key-input').value = '';
+  document.getElementById('login-err').innerHTML = '';
+  document.getElementById('dash').style.display = 'none';
+}
+
+if (_apiKey) {
+  document.getElementById('login-overlay').style.display = 'none';
+  loadDashboard();
+}
+
+// --- Date range helpers ---
+function _getRange() {
+  const sel = document.querySelector('.range-btn.active')?.dataset?.days;
+  if (sel && sel !== 'custom') {
+    const days = parseInt(sel);
+    const end = new Date(); end.setDate(end.getDate() + 1);
+    const start = new Date(); start.setDate(start.getDate() - days + 1);
+    return { start: _fmtDate(start), end: _fmtDate(end) };
   }
+  const s = document.getElementById('range-start')?.value;
+  const e = document.getElementById('range-end')?.value;
+  if (s && e) return { start: s, end: e };
+  // Default: last 30 days
+  const end2 = new Date(); end2.setDate(end2.getDate() + 1);
+  const start2 = new Date(); start2.setDate(start2.getDate() - 29);
+  return { start: _fmtDate(start2), end: _fmtDate(end2) };
+}
 
-  function stars(rating) {
-    return [1,2,3,4,5].map(n =>
-      `<span class="${n <= rating ? 'stars' : 'stars stars-grey'}">&#9733;</span>`
-    ).join('');
-  }
+function _fmtDate(d) {
+  return d.toISOString().slice(0, 10);
+}
 
-  function fmtDate(iso) {
-    const d = new Date(iso);
-    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-      + ' ' + d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-  }
+function _fmtDateDisplay(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso + 'T00:00:00');
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+}
 
-  async function loadStats() {
-    document.getElementById('loading').style.display = 'block';
-    document.getElementById('main-content').style.display = 'none';
+function _fmtTs(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' ' +
+         d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+}
 
-    try {
-      const res = await fetch(`${API}/stats?key=${encodeURIComponent(apiKey)}`);
-      if (res.status === 401) {
-        apiKey = ''; sessionStorage.removeItem('rhs_stats_key');
-        document.getElementById('login-err').innerHTML =
-          '<div class="alert-err">Incorrect access code. Please try again.</div>';
-        document.getElementById('login-overlay').style.display = 'flex';
-        document.getElementById('loading').style.display = 'none';
-        return;
-      }
-      if (!res.ok) throw new Error('Server error');
-      const data = await res.json();
+function esc(s) {
+  return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
 
-      document.getElementById('total-users').textContent = data.total_unique_users ?? '—';
-      document.getElementById('total-feedback').textContent = data.total_feedback_submissions ?? '—';
+function stars(n) {
+  if (n == null) return '<span class="na">No rating</span>';
+  const r = Math.round(n);
+  return [1,2,3,4,5].map(i =>
+    `<span class="${i <= r ? 'stars' : 'stars stars-grey'}">★</span>`
+  ).join('');
+}
 
-      const avg = data.average_rating;
-      document.getElementById('avg-rating').innerHTML = avg != null
-        ? `${avg.toFixed(1)} <span style="font-size:18px;">${stars(Math.round(avg))}</span>`
-        : '—';
+function pct(num, den) {
+  if (!den) return '<span class="na">N/A</span>';
+  return (num / den * 100).toFixed(1) + '%';
+}
 
-      const list = document.getElementById('feedback-list');
-      const items = data.recent_feedback ?? [];
-      if (items.length === 0) {
-        list.innerHTML = '<div class="fb-empty">No feedback submitted yet.</div>';
-      } else {
-        list.innerHTML = items.map(f => `
-          <div class="fb-row">
-            <div class="fb-meta">
-              <span>${stars(f.rating)}</span>
-              <span class="fb-time">${fmtDate(f.submitted_at)}</span>
-            </div>
-            ${f.comment ? `<div class="fb-comment">${esc(f.comment)}</div>` : ''}
-          </div>`).join('');
-      }
+// --- Main dashboard load ---
+async function loadDashboard(page) {
+  page = page || 1;
+  const range = _getRange();
+  document.getElementById('loading').style.display = 'block';
+  document.getElementById('dash').style.display = 'none';
 
+  try {
+    const r = await fetch(`${API}/stats?start=${range.start}&end=${range.end}`, {
+      headers: { 'X-API-Key': _apiKey, 'Cache-Control': 'no-cache' },
+    });
+    if (r.status === 401) {
+      _apiKey = ''; sessionStorage.removeItem('rhs_admin_key');
+      document.getElementById('login-err').innerHTML =
+        '<div class="alert-err">Incorrect access code.</div>';
+      document.getElementById('login-overlay').style.display = 'flex';
       document.getElementById('loading').style.display = 'none';
-      document.getElementById('main-content').style.display = 'block';
-
-    } catch(e) {
-      document.getElementById('loading').style.display = 'none';
-      document.getElementById('feedback-list').innerHTML =
-        '<div class="alert-err">Could not load stats. Try refreshing.</div>';
-      document.getElementById('main-content').style.display = 'block';
+      return;
     }
+    if (!r.ok) throw new Error('Server error ' + r.status);
+    const data = await r.json();
+    _lastData = data;
+    // Store key only after successful auth
+    sessionStorage.setItem('rhs_admin_key', _apiKey);
+    renderDashboard(data, range);
+  } catch (e) {
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('dash').innerHTML =
+      `<div class="status-bar err">&#9888; Could not load dashboard: ${esc(e.message)} — <button class="btn btn-sm btn-secondary" onclick="loadDashboard()" style="margin-left:8px;">Retry</button></div>`;
+    document.getElementById('dash').style.display = 'block';
+  }
+}
+
+function renderDashboard(data, range) {
+  document.getElementById('loading').style.display = 'none';
+  const dash = document.getElementById('dash');
+  dash.style.display = 'block';
+
+  if (!data.db_available) {
+    dash.innerHTML = `
+      <div class="status-bar err">
+        &#9888; <strong>Analytics database unavailable.</strong>
+        No data is shown to prevent misleading metrics.
+        ${data.db_error ? `Error: ${esc(data.db_error)}.` : ''}
+        <button class="btn btn-sm btn-secondary" onclick="loadDashboard()" style="margin-left:8px;">Retry</button>
+      </div>`;
+    return;
   }
 
-  function esc(s) {
-    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const kpis = data.kpis || {};
+  const isQA = data.is_qa_mode;
+
+  const refreshed = data.refreshed_at ? _fmtTs(data.refreshed_at) : '';
+  const coverageStart = kpis.coverage_start ? _fmtDateDisplay(kpis.coverage_start.slice(0,10)) : null;
+
+  dash.innerHTML = `
+    ${isQA ? '<div class="qa-banner">⚠ QA MODE — Test data is included. These metrics should NOT be used as production impact figures.</div>' : ''}
+    <div class="status-bar ok">
+      ✓ Analytics database connected.
+      ${refreshed ? `Last refreshed: ${esc(refreshed)}.` : ''}
+      ${coverageStart ? `Analytics coverage from: <strong>${esc(coverageStart)}</strong>.` : ''}
+      <span style="margin-left:auto;font-size:11px;">Metrics reflect consenting browsers only, not unique individual students.</span>
+    </div>
+
+    <!-- Date range -->
+    <div class="card">
+      <div class="card-body" style="padding:14px 22px;">
+        <div class="range-row">
+          <span style="font-size:13px;font-weight:500;color:var(--g700);margin-right:4px;">Date range:</span>
+          <button class="range-btn" data-days="7" onclick="pickRange(7)">7 days</button>
+          <button class="range-btn active" data-days="30" onclick="pickRange(30)">30 days</button>
+          <button class="range-btn" data-days="90" onclick="pickRange(90)">90 days</button>
+          <button class="range-btn" data-days="custom" onclick="pickRange('custom')">Custom</button>
+          <div id="custom-range" style="display:none;gap:6px;align-items:center;display:none;">
+            <input type="date" id="range-start" value="${esc(range.start)}">
+            <span style="font-size:13px;color:var(--g500);">to</span>
+            <input type="date" id="range-end" value="${esc((()=>{const d=new Date(range.end);d.setDate(d.getDate()-1);return _fmtDate(d);})())}">
+            <button class="btn btn-sm btn-primary" onclick="loadDashboard()">Apply</button>
+          </div>
+          <span style="font-size:12px;color:var(--g400);margin-left:auto;">${esc(range.start)} – ${esc(range.end)}</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- KPI tiles -->
+    <div id="kpi-grid"></div>
+
+    <!-- Trend chart + Funnel -->
+    <div class="two-col">
+      <div class="card">
+        <div class="card-head"><span class="card-title">Daily Visitors &amp; Plans</span></div>
+        <div class="card-body"><div class="chart-wrap" id="trend-chart"></div></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><span class="card-title">Session Funnel</span></div>
+        <div class="card-body" id="funnel-body"></div>
+      </div>
+    </div>
+
+    <!-- Attribution + Campaign link generator -->
+    <div class="card">
+      <div class="card-head"><span class="card-title">Outreach Attribution</span></div>
+      <div class="card-body">
+        <div id="attribution-table"></div>
+        <div style="margin-top:20px;border-top:1px solid var(--g100);padding-top:16px;">
+          <div class="section-title" style="font-size:14px;">Campaign Link Generator</div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px;">
+            <div>
+              <label>Source</label>
+              <select id="cg-source" onchange="genCampaignLink()" style="padding:7px 10px;border:1.5px solid var(--g200);border-radius:6px;font-size:13px;background:#fff;">
+                ${(data.campaign_registry||[]).map(c=>c.source).filter((v,i,a)=>a.indexOf(v)===i).map(s=>`<option value="${esc(s)}">${esc(s)}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label>Campaign</label>
+              <select id="cg-campaign" onchange="genCampaignLink()" style="padding:7px 10px;border:1.5px solid var(--g200);border-radius:6px;font-size:13px;background:#fff;">
+                ${(data.campaign_registry||[]).map(c=>`<option value="${esc(c.campaign)}" data-source="${esc(c.source)}">${esc(c.campaign)}</option>`).join('')}
+              </select>
+            </div>
+            <button class="btn btn-secondary btn-sm copy-btn" onclick="copyCampaignLink()">Copy link</button>
+          </div>
+          <div class="campaign-link-out" id="campaign-link-out">—</div>
+          <p class="disclaimer">Campaign links should not contain names, grades, personal IDs, or school IDs.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Reliability + Feature usage -->
+    <div class="two-col">
+      <div class="card">
+        <div class="card-head"><span class="card-title">Reliability</span></div>
+        <div class="card-body" id="reliability-body"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><span class="card-title">Feature Usage</span></div>
+        <div class="card-body" id="feature-body"></div>
+      </div>
+    </div>
+
+    <!-- Ratings + Helpfulness -->
+    <div class="two-col">
+      <div class="card">
+        <div class="card-head"><span class="card-title">Rating Distribution</span></div>
+        <div class="card-body" id="rating-body"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><span class="card-title">Helpfulness</span></div>
+        <div class="card-body" id="helpfulness-body"></div>
+      </div>
+    </div>
+
+    <!-- Feedback inbox -->
+    <div class="card" id="feedback-card">
+      <div class="card-head">
+        <span class="card-title">Feedback Inbox</span>
+        <div style="display:flex;gap:6px;align-items:center;margin-left:auto;flex-wrap:wrap;">
+          <select id="fb-filter-type" onchange="loadFeedback(1)" style="font-size:12px;padding:4px 8px;border:1.5px solid var(--g200);border-radius:5px;background:#fff;">
+            <option value="">All types</option>
+            <option value="rating">Ratings</option>
+            <option value="issue">Issues</option>
+          </select>
+          <select id="fb-filter-status" onchange="loadFeedback(1)" style="font-size:12px;padding:4px 8px;border:1.5px solid var(--g200);border-radius:5px;background:#fff;">
+            <option value="">All statuses</option>
+            <option value="new">New</option>
+            <option value="in_progress">In Progress</option>
+            <option value="resolved">Resolved</option>
+          </select>
+          <button class="btn btn-sm btn-secondary" onclick="loadFeedback(1)" style="font-size:12px;">Refresh</button>
+        </div>
+      </div>
+      <div class="card-body">
+        <div id="feedback-inbox">Loading…</div>
+        <div class="pagination" id="fb-pagination"></div>
+      </div>
+    </div>
+
+    <!-- Exports -->
+    <div class="card">
+      <div class="card-head"><span class="card-title">Export</span></div>
+      <div class="card-body" style="display:flex;gap:12px;flex-wrap:wrap;">
+        <button class="btn btn-secondary btn-sm" onclick="exportCSV()">⬇ CSV Export (selected period)</button>
+        <button class="btn btn-secondary btn-sm" onclick="exportMonthly()">📄 Monthly Report</button>
+        <button class="btn btn-secondary btn-sm" onclick="window.print()">🖨 Print dashboard</button>
+      </div>
+    </div>
+
+    <p class="disclaimer" style="text-align:center;">
+      Metrics reflect only browsers that explicitly opted into optional analytics tracking.
+      Browser count is not equivalent to unique individual student count.
+      ${coverageStart ? `Analytics coverage begins ${esc(coverageStart)}.` : ''}
+      Legacy browser count (pre-opt-in era): ${kpis.legacy_lifetime_browsers ?? '—'}.
+    </p>
+  `;
+
+  // Populate sub-sections
+  renderKPIs(kpis);
+  renderTrendChart(data.trend || []);
+  renderFunnel(data.funnel || []);
+  renderAttribution(data.attribution || []);
+  renderReliability(data.reliability || {});
+  renderFeatures(data.feature_usage || []);
+  renderRatings(kpis);
+  renderHelpfulness(kpis);
+  loadFeedback(1);
+  genCampaignLink();
+}
+
+function renderKPIs(k) {
+  const tiles = [
+    { val: k.unique_browsers ?? '—', label: 'Unique tracked browsers', sub: 'Distinct opt-in browsers in period' },
+    { val: k.visits ?? '—', label: 'Sessions', sub: 'Sessions started in period' },
+    { val: k.new_browsers ?? '—', label: 'New browsers', sub: 'First opt-in in period' },
+    { val: k.returning_browsers ?? '—', label: 'Returning browsers', sub: 'First opt-in before period' },
+    { val: k.browsers_completing_plan ?? '—', label: 'Browsers completing a plan', sub: 'Primary adoption metric' },
+    { val: k.completed_plans ?? '—', label: 'Completed plans', sub: 'Distinct generation IDs with success' },
+    { val: k.plan_success_rate != null ? (k.plan_success_rate*100).toFixed(1)+'%' : 'N/A', label: 'Plan success rate', sub: `${k.plan_succeeded ?? 0} success / ${(k.plan_succeeded??0)+(k.plan_failed??0)} attempts` },
+    { val: k.session_conversion_rate != null ? (k.session_conversion_rate*100).toFixed(1)+'%' : 'N/A', label: 'Session conversion rate', sub: `${k.sessions_with_plan ?? 0} of ${k.visits ?? 0} sessions` },
+    { val: k.avg_rating != null ? k.avg_rating.toFixed(1) : 'N/A', label: 'Avg rating', sub: `${k.rating_count ?? 0} rated responses` },
+    { val: k.helpfulness_pct != null ? k.helpfulness_pct+'%' : 'N/A', label: 'Helpfulness (sig/somewhat)', sub: `${k.helpfulness_count ?? 0} responses` },
+    { val: k.feedback_responses ?? '—', label: 'Feedback responses', sub: 'All submitted' },
+    { val: k.pdf_parse_success_rate != null ? (k.pdf_parse_success_rate*100).toFixed(1)+'%' : 'N/A', label: 'PDF parse success rate', sub: `${k.pdf_parse_succeeded ?? 0}/${(k.pdf_parse_succeeded??0)+(k.pdf_parse_failed??0)} attempts` },
+  ];
+  document.getElementById('kpi-grid').innerHTML = `
+    <div class="kpi-grid">
+      ${tiles.map(t => `
+        <div class="kpi-tile">
+          <div class="kpi-val">${esc(String(t.val))}</div>
+          <div class="kpi-label">${esc(t.label)}</div>
+          ${t.sub ? `<div class="kpi-sub">${esc(t.sub)}</div>` : ''}
+        </div>`).join('')}
+    </div>`;
+}
+
+function renderTrendChart(trend) {
+  const el = document.getElementById('trend-chart');
+  if (!trend.length) { el.innerHTML = '<p style="font-size:13px;color:var(--g400);text-align:center;padding:40px 0;">No data for this period.</p>'; return; }
+  const W = 800, H = 180, PL = 40, PR = 10, PT = 10, PB = 30;
+  const maxB = Math.max(...trend.map(d=>d.browsers), 1);
+  const maxP = Math.max(...trend.map(d=>d.plans), 1);
+  const maxY = Math.max(maxB, maxP, 1);
+  const n = trend.length;
+  const xStep = (W - PL - PR) / Math.max(n - 1, 1);
+
+  const pts = (key) => trend.map((d,i) => {
+    const x = PL + i * xStep;
+    const y = PT + (H - PT - PB) * (1 - d[key] / maxY);
+    return `${x},${y}`;
+  }).join(' ');
+
+  const xLabels = trend.filter((_, i) => n <= 10 || i % Math.ceil(n/8) === 0).map((d, _, arr) => {
+    const i = trend.indexOf(d);
+    const x = PL + i * xStep;
+    const lbl = d.date.slice(5); // MM-DD
+    return `<text x="${x}" y="${H - 5}" text-anchor="middle" font-size="10" fill="#94a3b8">${esc(lbl)}</text>`;
+  }).join('');
+
+  const yLines = [0, 0.5, 1].map(f => {
+    const y = PT + (H - PT - PB) * (1 - f);
+    const v = Math.round(maxY * f);
+    return `<line x1="${PL}" x2="${W-PR}" y1="${y}" y2="${y}" stroke="#e2e8f0" stroke-width="1"/>
+            <text x="${PL-4}" y="${y+4}" text-anchor="end" font-size="10" fill="#94a3b8">${v}</text>`;
+  }).join('');
+
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="Daily trend chart" role="img">
+    ${yLines}${xLabels}
+    <polyline points="${pts('browsers')}" fill="none" stroke="var(--blue)" stroke-width="2.5" stroke-linejoin="round"/>
+    <polyline points="${pts('plans')}" fill="none" stroke="var(--amber)" stroke-width="2" stroke-dasharray="5,3" stroke-linejoin="round"/>
+    <text x="${W-PR}" y="20" text-anchor="end" font-size="11" fill="var(--blue)">— Browsers</text>
+    <text x="${W-PR}" y="34" text-anchor="end" font-size="11" fill="var(--amber)">– – Plans</text>
+  </svg>`;
+}
+
+function renderFunnel(funnel) {
+  const el = document.getElementById('funnel-body');
+  if (!funnel.length) { el.innerHTML = '<p style="font-size:13px;color:var(--g400);">No session data.</p>'; return; }
+  const max = funnel[0]?.count || 1;
+  const labels = { session_started:'Sessions', planner_opened:'Planner opened', planning_started:'Planning started', plan_generated:'Plan generated' };
+  el.innerHTML = `<div class="funnel">` +
+    funnel.map((s, i) => {
+      const pctW = max ? (s.count / max * 100) : 0;
+      const pctPrev = i === 0 ? null : (funnel[i-1].count ? (s.count / funnel[i-1].count * 100).toFixed(0)+'%' : '—');
+      return `<div class="funnel-row">
+        <div class="funnel-label">${esc(labels[s.stage] || s.stage)}</div>
+        <div class="funnel-bar-wrap"><div class="funnel-bar" style="width:${pctW}%"></div></div>
+        <div class="funnel-count">${s.count}</div>
+        <div class="funnel-pct">${pctPrev ?? ''}</div>
+      </div>`;
+    }).join('') +
+  `</div><p class="disclaimer" style="margin-top:8px;">Same session cohort; each stage counts distinct sessions from the period.</p>`;
+}
+
+function renderAttribution(rows) {
+  const el = document.getElementById('attribution-table');
+  if (!rows.length) { el.innerHTML = '<p style="font-size:13px;color:var(--g400);">No attribution data for this period.</p>'; return; }
+  el.innerHTML = `<div style="overflow-x:auto;"><table class="tbl">
+    <thead><tr><th>Source</th><th>Campaign</th><th>Sessions</th><th>Browsers</th><th>Plan sessions</th><th>Conversion</th></tr></thead>
+    <tbody>${rows.map(r => `<tr>
+      <td>${esc(r.source)}</td>
+      <td>${esc(r.campaign)}</td>
+      <td>${r.sessions}</td>
+      <td>${r.browsers}</td>
+      <td>${r.plan_sessions}</td>
+      <td>${r.conversion_rate != null ? (r.conversion_rate*100).toFixed(1)+'%' : '<span class="na">N/A</span>'}</td>
+    </tr>`).join('')}</tbody>
+  </table></div>`;
+}
+
+function renderReliability(rel) {
+  const el = document.getElementById('reliability-body');
+  const errCats = rel.error_categories || {};
+  const latency = rel.latency_buckets || {};
+  const hasErr = Object.keys(errCats).length;
+  const hasLat = Object.keys(latency).length;
+  if (!hasErr && !hasLat) { el.innerHTML = '<p style="font-size:13px;color:var(--g400);">No reliability data for this period.</p>'; return; }
+  el.innerHTML = (hasErr ? `
+    <div class="kpi-label" style="margin-bottom:8px;">Error categories</div>
+    ${Object.entries(errCats).map(([k,v])=>`<div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;"><span>${esc(k)}</span><strong>${v}</strong></div>`).join('')}
+  ` : '') + (hasLat ? `
+    <div class="kpi-label" style="margin-top:14px;margin-bottom:8px;">Latency buckets</div>
+    ${Object.entries(latency).map(([k,v])=>`<div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;"><span>${esc(k)}</span><strong>${v}</strong></div>`).join('')}
+  ` : '');
+}
+
+function renderFeatures(feats) {
+  const el = document.getElementById('feature-body');
+  if (!feats.length) { el.innerHTML = '<p style="font-size:13px;color:var(--g400);">No feature usage data.</p>'; return; }
+  el.innerHTML = `<table class="tbl"><thead><tr><th>Feature event</th><th>Sessions</th></tr></thead><tbody>
+    ${feats.map(f=>`<tr><td>${esc(f.feature)}</td><td>${f.sessions}</td></tr>`).join('')}
+  </tbody></table>`;
+}
+
+function renderRatings(k) {
+  const el = document.getElementById('rating-body');
+  const dist = k.rating_distribution || {};
+  const total = k.rating_count || 0;
+  if (!total) { el.innerHTML = '<p style="font-size:13px;color:var(--g400);">No ratings in this period.</p>'; return; }
+  el.innerHTML = `
+    <div style="font-size:28px;font-weight:700;color:var(--blue);margin-bottom:4px;">${k.avg_rating?.toFixed(1) ?? '—'}</div>
+    <div style="margin-bottom:14px;">${stars(k.avg_rating)} <span style="font-size:12px;color:var(--g400);">${total} rated responses</span></div>
+    ${[5,4,3,2,1].map(n => {
+      const c = dist[n] || 0;
+      const w = total ? (c/total*100) : 0;
+      return `<div class="rating-row">
+        <span style="font-size:12px;color:var(--g500);width:16px;">${n}★</span>
+        <div class="rating-bar-wrap"><div class="rating-bar" style="width:${w}%"></div></div>
+        <span class="rating-cnt">${c}</span>
+      </div>`;
+    }).join('')}
+    <p class="disclaimer" style="margin-top:8px;">Issue-only submissions have no star rating and are not counted here.</p>`;
+}
+
+function renderHelpfulness(k) {
+  const el = document.getElementById('helpfulness-body');
+  const bd = k.helpfulness_breakdown || {};
+  const total = k.helpfulness_count || 0;
+  if (!total) { el.innerHTML = '<p style="font-size:13px;color:var(--g400);">No helpfulness responses in this period.</p>'; return; }
+  const helpful = (bd.significantly||0) + (bd.somewhat||0);
+  el.innerHTML = `
+    <div style="font-size:28px;font-weight:700;color:var(--blue);margin-bottom:4px;">${k.helpfulness_pct ?? '—'}%</div>
+    <div style="font-size:13px;color:var(--g500);margin-bottom:14px;">Found it easier (${helpful} of ${total} respondents)</div>
+    ${[['significantly','Significantly easier'],['somewhat','Somewhat easier'],['no','Not really']].map(([key,lbl]) => {
+      const c = bd[key] || 0;
+      const w = total ? (c/total*100) : 0;
+      return `<div class="rating-row">
+        <span style="font-size:12px;color:var(--g500);width:120px;flex-shrink:0;">${esc(lbl)}</span>
+        <div class="rating-bar-wrap"><div class="rating-bar" style="width:${w}%"></div></div>
+        <span class="rating-cnt">${c}</span>
+      </div>`;
+    }).join('')}
+    <p class="disclaimer" style="margin-top:8px;">Denominator: ${total} usefulness responses. Separate from star ratings.</p>`;
+}
+
+// --- Feedback inbox ---
+let _fbPage = 1;
+async function loadFeedback(page) {
+  _fbPage = page || 1;
+  const type = document.getElementById('fb-filter-type')?.value || '';
+  const status = document.getElementById('fb-filter-status')?.value || '';
+  const range = _getRange();
+  const inbox = document.getElementById('feedback-inbox');
+  if (!inbox) return;
+  inbox.innerHTML = '<div class="spin spin-sm" style="margin:20px auto;display:block;"></div>';
+  try {
+    const params = new URLSearchParams({
+      page: _fbPage, page_size: 20,
+      start_date: range.start, end_date: range.end,
+    });
+    if (type) params.set('fb_type', type);
+    if (status) params.set('status', status);
+    const r = await fetch(`${API}/admin/feedback?${params}`, {
+      headers: { 'X-API-Key': _apiKey, 'Cache-Control': 'no-cache' },
+    });
+    if (!r.ok) throw new Error('Server error ' + r.status);
+    const data = await r.json();
+    renderFeedbackInbox(data);
+  } catch (e) {
+    inbox.innerHTML = `<div style="font-size:13px;color:var(--red);">&#9888; Could not load feedback: ${esc(e.message)}</div>`;
   }
+}
+
+function renderFeedbackInbox(data) {
+  const inbox = document.getElementById('feedback-inbox');
+  const items = data.items || [];
+  if (!items.length) {
+    inbox.innerHTML = '<p style="font-size:13px;color:var(--g400);font-style:italic;">No feedback matching these filters.</p>';
+    document.getElementById('fb-pagination').innerHTML = '';
+    return;
+  }
+
+  const statusBadge = s => {
+    const m = { new:'badge-new', in_progress:'badge-inprogress', resolved:'badge-resolved' };
+    return `<span class="badge ${m[s]||'badge-new'}">${esc(s||'new').replace('_',' ')}</span>`;
+  };
+  const typeBadge = t =>
+    t === 'issue' ? '<span class="badge badge-issue">Issue</span>' : '<span class="badge badge-rating">Rating</span>';
+
+  inbox.innerHTML = items.map(f => `
+    <div class="fb-row" id="fb-${esc(f.id)}">
+      <div class="fb-meta">
+        ${f.rating != null ? stars(f.rating) : '<span style="font-size:12px;color:var(--g400);">No rating</span>'}
+        ${typeBadge(f.fb_type)}
+        ${statusBadge(f.status)}
+        ${f.category ? `<span class="badge" style="background:var(--g100);color:var(--g500);">${esc(f.category)}</span>` : ''}
+        ${f.usefulness ? `<span style="font-size:11px;color:var(--g400);">Easier: ${esc(f.usefulness)}</span>` : ''}
+        <span class="fb-time">${_fmtTs(f.created_at)}</span>
+      </div>
+      ${f.has_comment && f.comment ? `<div class="fb-comment">${esc(f.comment)}</div>` : (f.has_comment ? '<div class="fb-comment" style="color:var(--g400);font-style:italic;">[comment redacted]</div>' : '')}
+      <div class="fb-actions">
+        <select class="fb-status-sel" onchange="updateFbStatus('${esc(f.id)}',this.value)" title="Update status">
+          <option value="new" ${f.status==='new'?'selected':''}>New</option>
+          <option value="in_progress" ${f.status==='in_progress'?'selected':''}>In Progress</option>
+          <option value="resolved" ${f.status==='resolved'?'selected':''}>Resolved</option>
+        </select>
+        ${f.has_comment && f.comment ? `<button class="btn btn-sm btn-danger" onclick="deleteFbComment('${esc(f.id)}')" style="font-size:11px;padding:4px 10px;">Delete comment</button>` : ''}
+      </div>
+    </div>`).join('');
+
+  // Pagination
+  const total = data.total || 0;
+  const pages = Math.ceil(total / (data.page_size || 20));
+  const pg = document.getElementById('fb-pagination');
+  if (pages <= 1) { pg.innerHTML = `<span style="font-size:12px;color:var(--g400);">${total} result${total!==1?'s':''}</span>`; return; }
+  let pgBtns = `<span style="font-size:12px;color:var(--g400);margin-right:6px;">${total} results</span>`;
+  for (let p = 1; p <= Math.min(pages, 8); p++) {
+    pgBtns += `<button class="page-btn${p===_fbPage?' active':''}" onclick="loadFeedback(${p})">${p}</button>`;
+  }
+  if (pages > 8) pgBtns += `<span style="font-size:12px;color:var(--g400);">… ${pages} pages</span>`;
+  pg.innerHTML = pgBtns;
+}
+
+async function updateFbStatus(id, status) {
+  try {
+    const r = await fetch(`${API}/admin/feedback/${encodeURIComponent(id)}?status=${encodeURIComponent(status)}`, {
+      method: 'PATCH',
+      headers: { 'X-API-Key': _apiKey },
+    });
+    if (!r.ok) throw new Error();
+    // Update badge in place
+    const row = document.getElementById('fb-' + id);
+    if (row) {
+      const badge = row.querySelector('.badge-new, .badge-inprogress, .badge-resolved');
+      if (badge) {
+        const m = { new:'badge-new', in_progress:'badge-inprogress', resolved:'badge-resolved' };
+        badge.className = 'badge ' + (m[status]||'badge-new');
+        badge.textContent = status.replace('_',' ');
+      }
+    }
+  } catch { alert('Could not update status.'); }
+}
+
+async function deleteFbComment(id) {
+  if (!confirm('Delete the comment text for this feedback? The rating and metadata will be kept. This cannot be undone.')) return;
+  try {
+    const r = await fetch(`${API}/admin/feedback/${encodeURIComponent(id)}/comment`, {
+      method: 'DELETE',
+      headers: { 'X-API-Key': _apiKey },
+    });
+    if (!r.ok) throw new Error();
+    loadFeedback(_fbPage);
+  } catch { alert('Could not delete comment.'); }
+}
+
+// --- Campaign link generator ---
+const _BASE_URL = window.location.origin + '/';
+function genCampaignLink() {
+  const src = document.getElementById('cg-source')?.value || '';
+  const camp = document.getElementById('cg-campaign')?.value || '';
+  const url = src && camp
+    ? `${_BASE_URL}?utm_source=${encodeURIComponent(src)}&utm_campaign=${encodeURIComponent(camp)}`
+    : '—';
+  const el = document.getElementById('campaign-link-out');
+  if (el) el.textContent = url;
+}
+
+function copyCampaignLink() {
+  const url = document.getElementById('campaign-link-out')?.textContent || '';
+  if (!url || url === '—') return;
+  navigator.clipboard?.writeText(url).then(() => {
+    const btn = document.querySelector('.copy-btn');
+    if (btn) { const orig = btn.textContent; btn.textContent = '✓ Copied'; setTimeout(()=>btn.textContent=orig, 1500); }
+  }).catch(() => { prompt('Copy this link:', url); });
+}
+
+// --- Date range picker ---
+function pickRange(val) {
+  document.querySelectorAll('.range-btn').forEach(b => b.classList.toggle('active', b.dataset.days === String(val)));
+  const cr = document.getElementById('custom-range');
+  if (cr) cr.style.display = val === 'custom' ? 'flex' : 'none';
+  if (val !== 'custom') loadDashboard();
+}
+
+// --- Exports ---
+function exportCSV() {
+  const range = _getRange();
+  const params = new URLSearchParams({ start: range.start, end: range.end });
+  const url = `${API}/admin/export?${params}`;
+  const a = document.createElement('a');
+  a.href = url;
+  a.setAttribute('download', '');
+  // Can't set header via link; use fetch blob instead
+  fetch(url, { headers: { 'X-API-Key': _apiKey } })
+    .then(r => { if (!r.ok) throw new Error(); return r.blob(); })
+    .then(b => {
+      const u = URL.createObjectURL(b);
+      a.href = u;
+      a.download = `rhs-analytics-${range.start}.csv`;
+      document.body.appendChild(a); a.click();
+      setTimeout(() => { URL.revokeObjectURL(u); a.remove(); }, 2000);
+    })
+    .catch(() => alert('Export failed. Please try again.'));
+}
+
+async function exportMonthly() {
+  const now = new Date();
+  const year = prompt('Year (e.g. ' + now.getFullYear() + '):', String(now.getFullYear()));
+  const month = prompt('Month (1–12):', String(now.getMonth() + 1));
+  if (!year || !month) return;
+  try {
+    const r = await fetch(`${API}/admin/monthly-report?year=${encodeURIComponent(year)}&month=${encodeURIComponent(month)}`, {
+      headers: { 'X-API-Key': _apiKey },
+    });
+    if (!r.ok) throw new Error('Server error ' + r.status);
+    const data = await r.json();
+    const win = window.open('', '_blank');
+    win.document.write(`<html><head><title>Monthly Report ${year}-${String(month).padStart(2,'0')}</title><style>body{font-family:sans-serif;padding:40px;max-width:700px;margin:0 auto;}pre{background:#f5f5f5;padding:16px;border-radius:6px;white-space:pre-wrap;}</style></head><body><h1>Monthly Impact Report — ${year}-${String(month).padStart(2,'0')}</h1><pre>${esc(JSON.stringify(data, null, 2))}</pre></body></html>`);
+    win.document.close();
+  } catch (e) { alert('Could not load monthly report: ' + e.message); }
+}
 </script>
-
 </body>
 </html>

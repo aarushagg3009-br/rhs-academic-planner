@@ -10,7 +10,16 @@ services:
       - key: ANTHROPIC_API_KEY
         sync: false
       - key: APP_API_KEY
+        # IMPORTANT: Use a strong secret. Rotate after any exposure in URL parameters or logs.
         sync: false
+      - key: DATABASE_URL
+        # REQUIRED for persistent analytics. Set to a managed PostgreSQL URL.
+        # Without this, analytics fall back to ephemeral SQLite (data lost on redeploy).
+        # Recommended: provision a managed PostgreSQL database on Render or another provider.
+        sync: false
+      - key: QA_MODE
+        value: "false"
+        # Set to "true" in staging/test environments to exclude test events from production metrics.
       - key: RHS_RULES_PATH
         value: ./RHS_POS_2026-2027_rules.json
       - key: RHS_RECOMMENDER_CONFIG

@@ -1387,11 +1387,35 @@
     <div class="card">
       <div class="card-head">
         <div class="card-title">Rate Your Experience</div>
+        <span style="font-size:12px;color:var(--g400);margin-left:auto;">Submission is voluntary</span>
       </div>
       <div class="card-body">
-        <p style="font-size:14px;color:var(--g500);margin-bottom:14px;">How helpful was this course plan?</p>
-        <div id="star-row" style="display:flex;gap:4px;margin-bottom:16px;"></div>
-        <p style="font-size:12px;color:var(--g500);margin-bottom:12px;">Please do not include personal or academic information in feedback comments.</p>
+        <p style="font-size:14px;color:var(--g500);margin-bottom:4px;">How helpful was this course plan? (optional)</p>
+        <div id="star-row" style="display:flex;gap:4px;margin-bottom:14px;"></div>
+        <div class="fg" style="margin-bottom:14px;">
+          <div class="fgroup">
+            <label for="feedback-usefulness">Did this planner make course selection easier? <span style="font-weight:400;color:var(--g400)">(optional)</span></label>
+            <select id="feedback-usefulness">
+              <option value="">Choose…</option>
+              <option value="significantly">Significantly easier</option>
+              <option value="somewhat">Somewhat easier</option>
+              <option value="no">Not really</option>
+            </select>
+          </div>
+          <div class="fgroup">
+            <label for="feedback-category">Issue or suggestion category <span style="font-weight:400;color:var(--g400)">(optional)</span></label>
+            <select id="feedback-category">
+              <option value="">None</option>
+              <option value="course_prereq_concern">Course / prerequisite concern</option>
+              <option value="transcript_upload">Transcript upload</option>
+              <option value="plan_generation">Plan generation</option>
+              <option value="confusing_ui">Confusing UI</option>
+              <option value="feature_suggestion">Feature suggestion</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+        </div>
+        <p style="font-size:12px;color:var(--g500);margin-bottom:8px;">Do not include your name, grades, student ID, or contact information in comments.</p>
         <div class="fgroup" style="margin-bottom:14px;">
           <label for="feedback-comment">Comments <span style="font-weight:400;color:var(--g400)">(optional)</span></label>
           <textarea id="feedback-comment" maxlength="1000" placeholder="Any suggestions or feedback?"
@@ -1411,7 +1435,9 @@
     &nbsp;&middot;&nbsp;
     <a href="mailto:admin@vlogicapp.com" style="color:var(--blue);text-decoration:none;">Contact Us</a>
     &nbsp;&middot;&nbsp;
-    <a href="#" onclick="navToFeedback();return false;" style="color:var(--blue);text-decoration:none;">Feedback</a>
+    <a href="#" onclick="navToFeedback();return false;" style="color:var(--blue);text-decoration:none;">Feedback / Report Issue</a>
+    &nbsp;&middot;&nbsp;
+    <a href="#" onclick="showAnalyticsSettings();return false;" style="color:var(--blue);text-decoration:none;">Analytics settings</a>
   </div>
 
 </div><!-- /wrap -->
@@ -1420,20 +1446,87 @@
   </div><!-- /main -->
 </div><!-- /shell -->
 
+<!-- ── Analytics consent banner ── -->
+<div id="analytics-consent-banner" role="dialog" aria-modal="true" aria-label="Analytics consent" style="
+  display:none;position:fixed;bottom:0;left:0;right:0;z-index:200;
+  background:#fff;border-top:2px solid var(--blue);padding:16px 20px;
+  flex-direction:column;gap:10px;
+  box-shadow:0 -4px 20px rgba(0,0,0,.12);">
+  <div style="display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap;">
+    <div style="flex:1;min-width:240px;">
+      <div style="font-size:14px;font-weight:600;color:var(--g900);margin-bottom:4px;">Help improve this planner</div>
+      <div style="font-size:13px;color:var(--g500);line-height:1.5;">
+        We'd like to collect optional, anonymous usage data to understand how the planner is used.
+        <strong>Analytics are off by default.</strong> The planner works fully without your consent.
+        No names, grades, transcripts, or academic records are ever collected.
+        <a href="/privacy" style="color:var(--blue);">Privacy Notice</a>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;flex-shrink:0;padding-top:4px;">
+      <button class="btn btn-primary btn-sm" onclick="Analytics.optIn().then(()=>{document.getElementById('analytics-consent-banner').style.display='none';})">Allow optional analytics</button>
+      <button class="btn btn-secondary btn-sm" onclick="localStorage.setItem('rhs_analytics_opted_in','no');document.getElementById('analytics-consent-banner').style.display='none';">No thanks</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Analytics settings modal ── -->
+<div class="modal-overlay" id="analytics-settings-modal" onclick="if(event.target===this)closeAnalyticsSettings()">
+  <div class="modal-v2" style="max-width:440px;" role="dialog" aria-modal="true" aria-labelledby="as-title">
+    <div class="mv2-head" style="padding:20px 24px;border-bottom:1px solid var(--g200);">
+      <div style="font-size:16px;font-weight:700;color:var(--g900);" id="as-title">Analytics Settings</div>
+      <button class="fs-close" onclick="closeAnalyticsSettings()" aria-label="Close" style="margin-left:auto;">&#10005;</button>
+    </div>
+    <div class="mv2-body" style="padding:20px 24px;">
+      <div id="as-status" style="font-size:14px;margin-bottom:16px;"></div>
+      <p style="font-size:13px;color:var(--g500);margin-bottom:16px;line-height:1.6;">
+        Optional analytics help improve this planner. No names, grades, transcripts, GPA, or academic records are collected.
+        A random browser identifier is used — it is not linked to your identity.
+        You can opt out and request deletion of your analytics data at any time.
+        <a href="/privacy" style="color:var(--blue);">Privacy Notice</a>
+      </p>
+      <div id="as-actions"></div>
+    </div>
+  </div>
+</div>
+
 <!-- ── Feedback modal ── -->
 <div class="modal-overlay" id="feedback-modal" onclick="if(event.target===this)closeFeedbackModal()">
   <div class="feedback-sheet" role="dialog" aria-modal="true" aria-labelledby="fm-title">
     <div class="fs-head">
-      <span class="fs-head-title" id="fm-title" tabindex="-1">Rate Your Experience</span>
+      <span class="fs-head-title" id="fm-title" tabindex="-1">Feedback / Report an Issue</span>
       <button class="fs-close" onclick="closeFeedbackModal()" aria-label="Close">&#10005;</button>
     </div>
     <div class="fs-body">
-      <p style="font-size:14px;color:var(--g500);margin-bottom:16px;">How helpful was the academic planner?</p>
-      <div class="fs-stars" id="fm-star-row" role="group" aria-label="Star rating"></div>
-      <div class="fs-privacy">Please do not include personal or academic information in feedback comments.</div>
+      <p style="font-size:14px;color:var(--g500);margin-bottom:4px;">Rate your experience or report an issue. Submission is voluntary.</p>
+      <p style="font-size:12px;color:var(--g500);margin-bottom:12px;">Do not include your name, grades, student ID, or contact information.</p>
+      <div style="margin-bottom:12px;">
+        <label style="font-size:13px;font-weight:500;color:var(--g700);display:block;margin-bottom:6px;">Star rating <span style="font-weight:400;color:var(--g400)">(optional)</span></label>
+        <div class="fs-stars" id="fm-star-row" role="group" aria-label="Star rating"></div>
+      </div>
+      <div class="fgroup" style="margin-bottom:12px;">
+        <label for="fm-usefulness">Did this planner make course selection easier? <span style="font-weight:400;color:var(--g400)">(optional)</span></label>
+        <select id="fm-usefulness">
+          <option value="">Choose…</option>
+          <option value="significantly">Significantly easier</option>
+          <option value="somewhat">Somewhat easier</option>
+          <option value="no">Not really</option>
+        </select>
+      </div>
+      <div class="fgroup" style="margin-bottom:12px;">
+        <label for="fm-category">Issue or suggestion category <span style="font-weight:400;color:var(--g400)">(optional)</span></label>
+        <select id="fm-category">
+          <option value="">None</option>
+          <option value="course_prereq_concern">Course / prerequisite concern</option>
+          <option value="transcript_upload">Transcript upload</option>
+          <option value="plan_generation">Plan generation</option>
+          <option value="confusing_ui">Confusing UI</option>
+          <option value="feature_suggestion">Feature suggestion</option>
+          <option value="other">Other</option>
+        </select>
+      </div>
       <div class="fgroup" style="margin-bottom:4px;">
         <label for="fm-comment">Comments <span style="font-weight:400;color:var(--g400)">(optional)</span></label>
-        <textarea id="fm-comment" maxlength="1000" placeholder="Any suggestions or feedback?"
+        <textarea id="fm-comment" maxlength="1000" placeholder="Any suggestions, issues, or feedback?"
           style="width:100%;padding:8px 10px;border:1px solid var(--g300);border-radius:6px;font-size:14px;font-family:inherit;resize:vertical;min-height:70px;transition:border-color .15s,box-shadow .15s;box-sizing:border-box;"
           onfocus="this.style.borderColor='var(--blue)';this.style.boxShadow='0 0 0 3px var(--blue-light)'"
           onblur="this.style.borderColor='var(--g300)';this.style.boxShadow='none'"
@@ -1532,6 +1625,10 @@
     }
     welcome.classList.remove('active');
     wrap.style.display = '';
+    // V2-11: planner_opened fires when user enters the planning area (any non-welcome nav)
+    if (dest === 'transcript' || dest === 'profile' || dest === 'plan') {
+      _trackPlannerOpened();
+    }
     const anchor = document.getElementById(NAV_ANCHORS[dest]);
     if (anchor && anchor.offsetParent !== null) {
       anchor.scrollIntoView({ behavior:'smooth', block:'start' });
@@ -1666,19 +1763,227 @@
   }
   let pdfFiles   = []; // {file: File, status: 'pending'|'parsing'|'ok'|'err', msg: string}
 
-  // Persistent anonymous ID — stored in localStorage so the same browser always
-  // counts as the same user. Contains no personal information.
-  let userId = localStorage.getItem('rhs_user_id');
-  if (!userId) {
-    userId = crypto.randomUUID();
-    localStorage.setItem('rhs_user_id', userId);
+  // ── Analytics module v3 ──────────────────────────────────────────────────
+  // V2-02: Pending-registration state; analytics disabled until server confirms.
+  // V2-07: Pass UTM attribution when registering new sessions for returning browsers.
+  // V2-15: Pending event retries are cancelled on opt-out.
+  const Analytics = (() => {
+    const CONSENT_KEY     = 'rhs_analytics_opted_in';    // 'yes'|'no'|'pending'|null
+    const REGISTERED_KEY  = 'rhs_analytics_registered';  // 'yes' — server confirmed
+    const BROWSER_ID_KEY  = 'rhs_analytics_browser_id';
+    const DEL_TOKEN_KEY   = 'rhs_analytics_del_token';
+    const SESSION_ID_KEY  = 'rhs_analytics_session_id';
+    const SESSION_TS_KEY  = 'rhs_analytics_session_ts';
+    const SESSION_TIMEOUT = 30 * 60 * 1000; // 30 minutes
+
+    // UTM params captured in-memory before consent (never persisted until opt-in)
+    const _utmSource   = new URLSearchParams(location.search).get('utm_source')   || '';
+    const _utmCampaign = new URLSearchParams(location.search).get('utm_campaign') || '';
+
+    // V2-15: Track pending retries so opt-out can cancel them
+    let _retryTimeouts = [];
+    let _cancelled = false;
+
+    function _isOptedIn()   { return localStorage.getItem(CONSENT_KEY) === 'yes'; }
+    function _isRegistered(){ return localStorage.getItem(REGISTERED_KEY) === 'yes'; }
+    function _isTracking()  { return _isOptedIn() && _isRegistered(); }
+
+    function _genId() {
+      try { return crypto.randomUUID(); } catch(_) {
+        return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+          const r = Math.random() * 16 | 0;
+          return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);
+        });
+      }
+    }
+
+    function _getBrowserId() {
+      if (!_isOptedIn()) return null;
+      let id = localStorage.getItem(BROWSER_ID_KEY);
+      if (!id) { id = _genId(); localStorage.setItem(BROWSER_ID_KEY, id); }
+      return id;
+    }
+
+    function _getOrCreateSession() {
+      if (!_isTracking()) return null;
+      const now = Date.now();
+      let sid  = sessionStorage.getItem(SESSION_ID_KEY);
+      let last = parseInt(sessionStorage.getItem(SESSION_TS_KEY) || '0', 10);
+      if (!sid || (now - last) > SESSION_TIMEOUT) {
+        const isNew = !sid || (now - last) > SESSION_TIMEOUT;
+        sid = _genId();
+        sessionStorage.setItem(SESSION_ID_KEY, sid);
+        // V2-07: Register new session with server so attribution is captured
+        if (isNew) {
+          _registerSession(sid);
+          Analytics.resetSessionGuards && Analytics.resetSessionGuards();
+        }
+      }
+      sessionStorage.setItem(SESSION_TS_KEY, String(now));
+      return sid;
+    }
+
+    function _registerSession(sid) {
+      const bid = _getBrowserId();
+      if (!bid || !sid) return;
+      fetch(`${API}/track/session`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          browser_id: bid,
+          session_id: sid,
+          source: _utmSource,
+          campaign: _utmCampaign,
+        }),
+      }).catch(() => {});
+    }
+
+    function _post(path, body, retries = 1) {
+      if (_cancelled) return;
+      fetch(`${API}${path}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      }).catch(() => {
+        if (retries > 0 && path === '/track/event' && !_cancelled) {
+          const tid = setTimeout(() => { if (!_cancelled) _post(path, body, retries - 1); }, 2000);
+          _retryTimeouts.push(tid);
+        }
+      });
+    }
+
+    function optIn() {
+      if (_isTracking()) return Promise.resolve();
+      localStorage.setItem(CONSENT_KEY, 'pending');
+      _cancelled = false;
+      const bid = _getBrowserId() || (() => { const id = _genId(); localStorage.setItem(BROWSER_ID_KEY, id); return id; })();
+      const sid = _genId();
+      sessionStorage.setItem(SESSION_ID_KEY, sid);
+      sessionStorage.setItem(SESSION_TS_KEY, String(Date.now()));
+      return fetch(`${API}/track/consent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ browser_id: bid, session_id: sid, source: _utmSource, campaign: _utmCampaign }),
+      }).then(r => r.json()).then(d => {
+        // Preserve any deletion credential the server issued before checking cancellation
+        if (d.deletion_token) localStorage.setItem(DEL_TOKEN_KEY, d.deletion_token);
+        // FIX-01: opt-out overrides all stale responses; check both in-memory flag and storage
+        if (_cancelled || localStorage.getItem(CONSENT_KEY) === 'no') return;
+        if (!d.analytics_available) {
+          // Server responded but analytics DB is unavailable — retain pending for retry on reload
+          localStorage.setItem(CONSENT_KEY, 'pending');
+          localStorage.removeItem(REGISTERED_KEY);
+          return;
+        }
+        // V2-02: mark opted_in=yes and registered=yes only after server confirms
+        localStorage.setItem(CONSENT_KEY, 'yes');
+        localStorage.setItem(REGISTERED_KEY, 'yes');
+        track('session_started', { source: _utmSource, campaign: _utmCampaign });
+        track('page_view', { page: 'home' });
+      }).catch(() => {
+        // FIX-01: opt-out cancels in-flight request — never restore 'pending' over an explicit 'no'
+        if (_cancelled || localStorage.getItem(CONSENT_KEY) === 'no') return;
+        localStorage.setItem(CONSENT_KEY, 'pending');
+        localStorage.removeItem(REGISTERED_KEY);
+      });
+    }
+
+    function optOut() {
+      _cancelled = true;
+      _retryTimeouts.forEach(clearTimeout);
+      _retryTimeouts = [];
+      const bid = localStorage.getItem(BROWSER_ID_KEY);
+      localStorage.setItem(CONSENT_KEY, 'no');
+      localStorage.removeItem(REGISTERED_KEY);
+      sessionStorage.removeItem(SESSION_ID_KEY);
+      sessionStorage.removeItem(SESSION_TS_KEY);
+      if (bid) {
+        const _send = (tries) => {
+          fetch(`${API}/track/optout`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ browser_id: bid }),
+          }).then(r => r.json()).then(d => {
+            // P0-03: retry if server confirms DB failure (ok=false); preserve deletion token
+            if (d && d.ok === false && tries > 0) {
+              setTimeout(() => _send(tries - 1), 3000);
+            }
+          }).catch(() => { if (tries > 0) setTimeout(() => _send(tries - 1), 3000); });
+        };
+        _send(2);
+      }
+    }
+
+    function deleteData() {
+      const bid = localStorage.getItem(BROWSER_ID_KEY);
+      const tok = localStorage.getItem(DEL_TOKEN_KEY);
+      if (!bid || !tok) { optOut(); return Promise.resolve({ ok: true, deleted: false, reason: 'no_credentials' }); }
+      return fetch(`${API}/track/data`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ browser_id: bid, deletion_token: tok }),
+      }).then(r => r.json()).then(d => {
+        if (d && d.deleted === true) {
+          [BROWSER_ID_KEY, DEL_TOKEN_KEY, SESSION_ID_KEY, SESSION_TS_KEY, CONSENT_KEY, REGISTERED_KEY].forEach(k => {
+            localStorage.removeItem(k); sessionStorage.removeItem(k);
+          });
+        } else { optOut(); }
+        return d;
+      }).catch(() => { optOut(); return { ok: false, deleted: false, reason: 'network_error' }; });
+    }
+
+    function track(eventType, props = {}) {
+      if (!_isTracking()) return;
+      const bid = _getBrowserId();
+      const sid = _getOrCreateSession();
+      if (!bid || !sid) return;
+      _post('/track/event', {
+        browser_id: bid, session_id: sid,
+        event_id: _genId(),
+        event_type: eventType, props,
+        session_source: _utmSource, session_campaign: _utmCampaign,
+      });
+    }
+
+    // V2-11: reset session-scoped event guards when a new session starts
+    function resetSessionGuards() {
+      window._plannerOpenedTracked = false;
+      window._roadmapViewedTracked = false;
+      window._gradViewedTracked    = false;
+      window._feedbackPromptShown  = false;
+    }
+
+    window.addEventListener('storage', e => {
+      if (e.key === CONSENT_KEY && e.newValue !== 'yes') {
+        _cancelled = true;
+        _retryTimeouts.forEach(clearTimeout); _retryTimeouts = [];
+        [SESSION_ID_KEY, SESSION_TS_KEY].forEach(k => sessionStorage.removeItem(k));
+        localStorage.removeItem(REGISTERED_KEY);
+      }
+    });
+
+    return { optIn, optOut, deleteData, track, isOptedIn: _isTracking, resetSessionGuards };
+  })();
+
+  // Consent decision — null means not yet decided
+  const _priorConsent = localStorage.getItem('rhs_analytics_opted_in');
+  const _isRegistered = localStorage.getItem('rhs_analytics_registered') === 'yes';
+  if (_priorConsent === 'yes' && _isRegistered) {
+    // Fully registered: fire page_view
+    Analytics.track('page_view', { page: 'home' });
+  } else if (_priorConsent === 'pending') {
+    // V2-02: registration was attempted but server not confirmed — retry
+    Analytics.optIn().catch(() => {});
+  } else if (!_priorConsent) {
+    // Not yet decided — show consent banner
+    setTimeout(() => {
+      const banner = document.getElementById('analytics-consent-banner');
+      if (banner) banner.style.display = 'flex';
+    }, 1500);
   }
 
-  fetch(`${API}/track/login`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ user_id: userId }),
-  }).catch(() => {}); // fire-and-forget, never block the UI
+  // userId exposed for legacy feedback form compatibility (blank when opted out)
+  let userId = localStorage.getItem('rhs_analytics_browser_id') || '';
 
   // Load catalog course names for the searchable name field in the review.
   let CATALOG = [];        // high-school (grade 9–12) courses
@@ -1698,6 +2003,14 @@
   function switchTab(t) {
     document.getElementById('panel-upload').style.display = t === 'upload' ? '' : 'none';
     document.getElementById('panel-manual').style.display = t === 'manual' ? '' : 'none';
+  }
+
+  // Track planner section open (once per session)
+  let _plannerOpenedTracked = false;
+  function _trackPlannerOpened() {
+    if (_plannerOpenedTracked) return;
+    _plannerOpenedTracked = true;
+    Analytics.track('planner_opened');
   }
 
   // ── Career tracks ──────────────────────────────────────────────────────────
@@ -1783,6 +2096,7 @@
 
   // ── Parse PDFs ─────────────────────────────────────────────────────────────
   async function parseFiles() {
+    Analytics.track('planning_started', { entry_method: 'upload' });
     const parseBtn = document.getElementById('parse-btn');
     parseBtn.disabled = true;
     parseBtn.innerHTML = '<div class="spin"></div> Parsing...';
@@ -1802,6 +2116,9 @@
       renderFileList();
 
       const base64 = await readFileAsBase64(pdfFiles[i].file);
+      const _attemptId = (() => { try { return crypto.randomUUID(); } catch(_) { return Date.now().toString(36)+'_'+i; }})();
+      Analytics.track('transcript_parse_started', { attempt_id: _attemptId });
+      const _parseStart = Date.now();
 
       try {
         const res = await fetch(`${API}/parse-transcript`, {
@@ -1836,10 +2153,16 @@
         const fileMax = Math.max(...courses.map(c => c.grade_level || 9));
         if (fileMax > maxGradeYear) maxGradeYear = fileMax;
         pdfFiles[i].status = 'ok';
+        const _parseMs = Date.now() - _parseStart;
+        const _parseLat = _parseMs < 1000 ? 'lt1s' : _parseMs < 3000 ? '1to3s' : _parseMs < 10000 ? '3to10s' : 'gt10s';
+        Analytics.track('transcript_parse_succeeded', { attempt_id: _attemptId, latency_bucket: _parseLat });
 
       } catch (e) {
         pdfFiles[i].status = 'err';
         pdfFiles[i].msg = e.message;
+        const _parseErrCat = (e.message || '').toLowerCase().includes('fetch') ? 'network' :
+                             (e.message || '').toLowerCase().includes('timeout') ? 'timeout' : 'internal';
+        Analytics.track('transcript_parse_failed', { attempt_id: _attemptId, error_category: _parseErrCat });
       }
 
       renderFileList();
@@ -2150,6 +2473,8 @@
   async function submit() {
     if (_submitting) return;
     clearErr();
+    _trackPlannerOpened();
+    Analytics.track('planning_started', { entry_method: 'manual' });
 
     // Block plan generation if transcript has invalid records
     const txStatus = window._transcriptStatus || 'valid';
@@ -2185,7 +2510,11 @@
     }
 
     try {
-      // Generate all 3 pathways in parallel
+      // DEF-07: declare generation_id OUTSIDE try so catch can access it
+      const _generationId = (() => { try { return crypto.randomUUID(); } catch(_) { return Date.now().toString(36) + Math.random().toString(36).slice(2); }})();
+      Analytics.track('plan_generation_started', { generation_id: _generationId });
+      const _genStart = Date.now();
+
       const [balanced, honors, accelerated] = await Promise.all([
         fetchPlan(PATHWAY_TIERS.balanced),
         fetchPlan(PATHWAY_TIERS.honors),
@@ -2197,12 +2526,21 @@
       activePathway = (['balanced','honors','accelerated'].includes(selectedRigor)) ? selectedRigor : 'balanced';
 
       planData = allPathways[activePathway].plan;
-      renderResults(allPathways[activePathway], txStatus === 'review_required');
+      // DEF-08: fire plan_generated AFTER renderResults succeeds (not before)
+      // DEF-10: pass isNewGeneration=true so feedback state resets only for new plans
+      renderResults(allPathways[activePathway], txStatus === 'review_required', /*isNewGeneration=*/true);
+      const _genMs = Date.now() - _genStart;
+      const _latBucket = _genMs < 1000 ? 'lt1s' : _genMs < 3000 ? '1to3s' : _genMs < 10000 ? '3to10s' : 'gt10s';
+      Analytics.track('plan_generated', { generation_id: _generationId, latency_bucket: _latBucket });
       showToast('Plan ready', 'Your academic plan has been generated.', 'success');
     } catch (e) {
       const isConn = e instanceof TypeError && e.message.toLowerCase().includes('fetch');
       showErr(isConn ? 'Cannot reach the API server.' : esc(e.message));
       showToast('Request failed', isConn ? 'Cannot reach the server.' : 'Check your transcript entries.', 'error', 6000);
+      const errCat = isConn ? 'network' : 'internal';
+      if (typeof _generationId !== 'undefined') {
+        Analytics.track('plan_generation_failed', { generation_id: _generationId, error_category: errCat });
+      }
     } finally {
       _submitting = false;
       btn.disabled = false;
@@ -2370,8 +2708,10 @@
     };
   }
 
+  let _roadmapViewedTracked = false;
   function refreshRoadmap() {
     if (!Object.keys(allPathways).length) return;
+    if (!_roadmapViewedTracked) { _roadmapViewedTracked = true; Analytics.track('roadmap_viewed'); }
     const model = adaptStateToRoadmap();
     renderJourneyTimeline(model);
     if (roadmap) { roadmap.update(model); return; }
@@ -2388,6 +2728,8 @@
       },
       onRequirements() { navTo('graduation'); },
       onExport() {
+        // V2-11: plan_exported event fires at actual export action
+        Analytics.track('plan_exported', { format: 'print' });
         document.body.classList.add('printing-roadmap');
         roadmap.setView('all');
         try { window.print(); } finally { document.body.classList.remove('printing-roadmap'); }
@@ -2483,6 +2825,10 @@
   // Shared submission state — prevents double-POST from either form in the same session.
   let _feedbackSubmitted = false;
   let _feedbackInFlight  = false;
+  let _feedbackPromptShown = false;
+  // V2-10: Stable submission IDs per form-open — reused on network retry, never on new submission
+  let _inlineFeedbackSubId = null;
+  let _modalFeedbackSubId  = null;
 
   function _applyFeedbackSuccess() {
     _feedbackSubmitted = true;
@@ -2507,28 +2853,42 @@
     renderStars(n);
   }
 
+  function _genSubmissionId() {
+    try { return crypto.randomUUID(); } catch(_) { return Date.now().toString(36) + Math.random().toString(36).slice(2); }
+  }
+
   async function submitFeedback() {
     if (_feedbackInFlight || _feedbackSubmitted) return;
-    if (!selectedRating) {
+    if (!selectedRating && !document.getElementById('feedback-category')?.value) {
       document.getElementById('feedback-msg').innerHTML =
-        '<div class="alert alert-err">&#9888;&nbsp;Please select a star rating first.</div>';
+        '<div class="alert alert-err">&#9888;&nbsp;Please select a star rating or choose an issue category.</div>';
       return;
     }
     _feedbackInFlight = true;
     const btn = document.getElementById('feedback-btn');
     btn.disabled = true;
     btn.textContent = 'Submitting...';
+    if (!_inlineFeedbackSubId) _inlineFeedbackSubId = _genSubmissionId();
+    const submissionId = _inlineFeedbackSubId;
     try {
+      const payload = {
+        browser_id: localStorage.getItem('rhs_analytics_browser_id') || '',
+        session_id: sessionStorage.getItem('rhs_analytics_session_id') || '',
+        submission_id: submissionId,
+        rating: selectedRating || null,
+        usefulness: document.getElementById('feedback-usefulness')?.value || null,
+        category: document.getElementById('feedback-category')?.value || null,
+        fb_type: selectedRating ? 'rating' : 'issue',
+        comment: document.getElementById('feedback-comment').value.trim(),
+      };
       const res = await fetch(`${API}/feedback`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          user_id: userId,
-          rating: selectedRating,
-          comment: document.getElementById('feedback-comment').value.trim(),
-        }),
+        body: JSON.stringify(payload),
       });
       if (!res.ok) throw new Error();
+      Analytics.track('feedback_submitted', { category: payload.category || 'general' });
+      _inlineFeedbackSubId = null;  // V2-10: clear so next submission gets a fresh ID
       _applyFeedbackSuccess();
     } catch {
       document.getElementById('feedback-msg').innerHTML =
@@ -2556,14 +2916,20 @@
   }
 
   function openFeedbackModal() {
+    Analytics.track('feedback_prompt_shown', { prompt_id: 'nav_modal' });
     const modal = document.getElementById('feedback-modal');
     modal.classList.add('open');
     document.body.style.overflow = 'hidden';
     if (!_feedbackSubmitted) {
       fmSelectedRating = 0;
+      _modalFeedbackSubId = null;  // V2-10: generate a fresh submission ID for new form-open
       document.getElementById('fm-comment').value = '';
       document.getElementById('fm-char-count').textContent = '0 / 1000';
       document.getElementById('fm-msg').innerHTML = '';
+      const useSel = document.getElementById('fm-usefulness');
+      if (useSel) useSel.value = '';
+      const catSel = document.getElementById('fm-category');
+      if (catSel) catSel.value = '';
       const btn = document.getElementById('fm-submit-btn');
       btn.disabled = false;
       btn.style.display = '';
@@ -2578,28 +2944,58 @@
     document.body.style.overflow = '';
   }
 
+  // ── Analytics settings modal ──────────────────────────────────────────────
+  function showAnalyticsSettings() {
+    const isPending = localStorage.getItem('rhs_analytics_opted_in') === 'pending';
+    const isOptedIn = Analytics.isOptedIn();
+    document.getElementById('as-status').innerHTML = isOptedIn
+      ? '<div class="alert alert-ok">&#10003;&nbsp;Optional analytics are <strong>enabled</strong>. Thank you for helping improve this planner.</div>'
+      : '<div class="alert alert-warn">&#9888;&nbsp;Optional analytics are <strong>disabled</strong>.</div>';
+    document.getElementById('as-actions').innerHTML = isOptedIn ? `
+      <button class="btn btn-secondary btn-sm" style="margin-right:8px;" onclick="Analytics.optOut();showAnalyticsSettings();showToast('Analytics disabled','Your data collection has been stopped.','info');">Turn off analytics</button>
+      <button class="btn btn-secondary btn-sm" style="color:var(--red);" onclick="Analytics.deleteData().then(()=>{showAnalyticsSettings();showToast('Data deleted','Your analytics records have been deleted.','success');})">Delete my analytics data</button>
+    ` : `
+      <button class="btn btn-primary btn-sm" onclick="Analytics.optIn().then(()=>{showAnalyticsSettings();document.getElementById('analytics-consent-banner').style.display='none';showToast('Analytics enabled','Thank you for helping improve the planner.','success');})">Enable analytics</button>
+    `;
+    document.getElementById('analytics-settings-modal').classList.add('open');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeAnalyticsSettings() {
+    document.getElementById('analytics-settings-modal').classList.remove('open');
+    document.body.style.overflow = '';
+  }
+
   async function submitFeedbackModal() {
     if (_feedbackInFlight || _feedbackSubmitted) return;
-    if (!fmSelectedRating) {
+    if (!fmSelectedRating && !document.getElementById('fm-category')?.value) {
       document.getElementById('fm-msg').innerHTML =
-        '<div class="alert alert-err">&#9888;&nbsp;Please select a star rating first.</div>';
+        '<div class="alert alert-err">&#9888;&nbsp;Please select a star rating or choose an issue category.</div>';
       return;
     }
     _feedbackInFlight = true;
     const btn = document.getElementById('fm-submit-btn');
     btn.disabled = true;
     btn.textContent = 'Submitting...';
+    const submissionId = _genSubmissionId();
     try {
+      const payload = {
+        browser_id: localStorage.getItem('rhs_analytics_browser_id') || '',
+        session_id: sessionStorage.getItem('rhs_analytics_session_id') || '',
+        submission_id: submissionId,
+        rating: fmSelectedRating || null,
+        usefulness: document.getElementById('fm-usefulness')?.value || null,
+        category: document.getElementById('fm-category')?.value || null,
+        fb_type: fmSelectedRating ? 'rating' : 'issue',
+        comment: document.getElementById('fm-comment').value.trim(),
+      };
       const res = await fetch(`${API}/feedback`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          user_id: userId,
-          rating: fmSelectedRating,
-          comment: document.getElementById('fm-comment').value.trim(),
-        }),
+        body: JSON.stringify(payload),
       });
       if (!res.ok) throw new Error(res.status);
+      Analytics.track('feedback_submitted', { category: payload.category || 'general' });
       _applyFeedbackSuccess();
     } catch {
       document.getElementById('fm-msg').innerHTML =
@@ -2639,10 +3035,12 @@
     ['balanced','honors','accelerated'].forEach(p => {
       document.getElementById('pw-' + p).classList.toggle('active', p === pw);
     });
+    // AN-05: pathway_viewed uses generic feature identifier — never stores pathway choice
+    Analytics.track('pathway_viewed', { feature: 'standard' });
     renderResults(allPathways[pw], window._provisionalPlan);
   }
 
-  function renderResults(response, provisional = false) {
+  function renderResults(response, provisional = false, isNewGeneration = false) {
     window._provisionalPlan = provisional;
 
     const data        = response.plan ?? response;
@@ -2762,19 +3160,31 @@
     el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     setActiveNav('plan');
 
-    // Reset feedback form for new plan — clear shared submission state
-    _feedbackSubmitted = false;
-    _feedbackInFlight  = false;
-    selectedRating = 0;
-    fmSelectedRating = 0;
-    document.getElementById('feedback-comment').value = '';
-    document.getElementById('feedback-msg').innerHTML = '';
-    document.getElementById('fm-msg').innerHTML = '';
-    const fbBtn = document.getElementById('feedback-btn');
-    fbBtn.disabled = false; fbBtn.style.display = ''; fbBtn.textContent = 'Submit Feedback';
-    const fmBtn = document.getElementById('fm-submit-btn');
-    fmBtn.disabled = false; fmBtn.style.display = ''; fmBtn.textContent = 'Submit Feedback';
-    renderStars(0);
+    // DEF-10: Only reset feedback state for a genuinely new plan generation,
+    // NOT for pathway switches or view re-renders.
+    if (isNewGeneration) {
+      _feedbackSubmitted = false;
+      _feedbackInFlight  = false;
+      selectedRating = 0;
+      fmSelectedRating = 0;
+      document.getElementById('feedback-comment').value = '';
+      document.getElementById('feedback-msg').innerHTML = '';
+      document.getElementById('fm-msg').innerHTML = '';
+      const _fbu = document.getElementById('feedback-usefulness'); if (_fbu) _fbu.value = '';
+      const _fbc = document.getElementById('feedback-category'); if (_fbc) _fbc.value = '';
+      const _fmu = document.getElementById('fm-usefulness'); if (_fmu) _fmu.value = '';
+      const _fmc = document.getElementById('fm-category'); if (_fmc) _fmc.value = '';
+      const fbBtn = document.getElementById('feedback-btn');
+      fbBtn.disabled = false; fbBtn.style.display = ''; fbBtn.textContent = 'Submit Feedback';
+      const fmBtn = document.getElementById('fm-submit-btn');
+      fmBtn.disabled = false; fmBtn.style.display = ''; fmBtn.textContent = 'Submit Feedback';
+      renderStars(0);
+      // Show post-plan feedback prompt once per session
+      if (!_feedbackPromptShown) {
+        _feedbackPromptShown = true;
+        Analytics.track('feedback_prompt_shown', { prompt_id: 'post_plan' });
+      }
+    }
     document.getElementById('feedback-section').style.display = 'block';
   }
 
@@ -2853,7 +3263,12 @@
   }
 
   // ── Graduation progress page (visual tracker) ───────────────────────────
+  let _gradViewedTracked = false;
   function renderGraduation(gradCheck, ta) {
+    if (!_gradViewedTracked && gradCheck && gradCheck.length) {
+      _gradViewedTracked = true;
+      Analytics.track('graduation_viewed');
+    }
     const el = document.getElementById('grad-tracker');
     if (!gradCheck || !gradCheck.length) { el.style.display = 'none'; return; }
     el.style.display = '';
